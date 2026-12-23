@@ -1,0 +1,126 @@
+import { invokeCatalog } from './catalog';
+import { supabase } from './supabase';
+
+export type Season = { season_number: number; name: string; episode_count: number; air_date: string | null };
+
+export type Episode = {
+  id: string;
+  title_id: string;
+  season_number: number;
+  episode_number: number;
+  name: string;
+  overview: string | null;
+  still_path: string | null;
+  air_date: string | null;
+};
+
+export type EpisodeStats = {
+  episode_id: string;
+  watched: boolean;
+  my_rating: number | null;
+  average: number | null;
+  votes: number;
+};
+
+export type SeriesStats = {
+  watched: number;
+  my_average: number | null;
+  my_votes: number;
+  average: number | null;
+  votes: number;
+};
+
+const SAVE_ERROR = 'Enregistrement impossible. Réessayez.';
+
+export function stillUrl(path: string | null) {
+  return path ? `https://image.tmdb.org/t/p/w780${path}` : null;
+}
+
+// Date du jour sur le téléphone, au format de la base (AAAA-MM-JJ).
+export function today() {
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+}
+
+export function isAired(episode: Episode) {
+  return !episode.air_date || episode.air_date <= today();
+}
+
+// "2024-05-01" devient "01/05/2024"
+export function formatDate(date: string) {
+  return date.split('-').reverse().join('/');
+}
+
+export function formatAverage(value: number) {
+  return `${value.toFixed(1).replace('.', ',')}/10`;
+}
+
+// ---------- Lecture ----------
+
+export async function fetchSeasons(titleId: string) {
+  return (await invokeCatalog<{ seasons: Season[] }>({ action: 'seasons', title_id: titleId })).seasons;
+}
+
+export async function fetchEpisodes(titleId: string, season: number) {
+  const body = { action: 'episodes', title_id: titleId, season_number: season };
+  return (await invokeCatalog<{ episodes: Episode[] }>(body)).episodes;
+}
+
+export async function fetchEpisode(id: string): Promise<(Episode & { series: string }) | null> {
+  const { data, error } = await supabase
+    .from('episodes')
+    .select('id, title_id, season_number, episode_number, name, overview, still_path, air_date')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw new Error('Impossible de charger cet épisode.');
+  if (!data) return null;
+  const { data: title } = await supabase.from('titles').select('title').eq('id', data.title_id).maybeSingle();
+  return { ...data, series: title?.title ?? '' };
+}
+
+export async function fetchSeasonStats(titleId: string, season: number): Promise<EpisodeStats[]> {
+  const { data, error } = await supabase.rpc('season_stats', { p_title_id: titleId, p_season: season });
+  if (error) throw new Error('Impossible de charger les notes.');
+  return data;
+}
+
+export async function fetchSeriesStats(titleId: string): Promise<SeriesStats> {
+  const { data, error } = await supabase.rpc('series_stats', { p_title_id: titleId }).single();
+  if (error) throw new Error('Impossible de charger les notes.');
+  return data as SeriesStats;
+}
+
+// ---------- Mon suivi (table "episode_entries", protégée par la RLS) ----------
+
+// Une note vide (null) = épisode vu, mais pas noté.
+export async function saveEpisode(userId: string, episodeId: string, rating: number | null) {
+  const update = () =>
+    supabase.from('episode_entries').update({ rating }).eq('user_id', userId).eq('episode_id', episodeId)
+      .select('episode_id');
+
+  const updated = await update();
+  if (updated.error) throw new Error(SAVE_ERROR);
+  if (updated.data.length > 0) return;
+
+  const { error } = await supabase.from('episode_entries').insert({ user_id: userId, episode_id: episodeId, rating });
+  if (!error) return;
+  // 23505 = déjà ajouté entre-temps, par exemple depuis un autre téléphone.
+  if (error.code === '23505' && !(await update()).error) return;
+  throw new Error(SAVE_ERROR);
+}
+
+export async function unwatchEpisode(userId: string, episodeId: string) {
+  const { error } = await supabase.from('episode_entries').delete().eq('user_id', userId).eq('episode_id', episodeId);
+  if (error) throw new Error('Suppression impossible. Réessayez.');
+}
+
+// Marque plusieurs épisodes comme vus, sans toucher à ceux qui le sont déjà.
+export async function watchEpisodes(userId: string, episodeIds: string[]) {
+  const { error } = await supabase
+    .from('episode_entries')
+    .upsert(episodeIds.map((id) => ({ user_id: userId, episode_id: id })), {
+      onConflict: 'user_id,episode_id',
+      ignoreDuplicates: true,
+    });
+  if (error) throw new Error(SAVE_ERROR);
+}

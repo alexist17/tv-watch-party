@@ -5,6 +5,7 @@ export type MediaType = 'movie' | 'tv' | 'anime' | 'documentary';
 
 export type Title = {
   id: string;
+  external_id: string;
   media_type: MediaType;
   title: string;
   original_title: string | null;
@@ -31,16 +32,19 @@ export function posterUrl(path: string | null, size: 'w342' | 'w500') {
   return path ? `https://image.tmdb.org/t/p/${size}${path}` : null;
 }
 
+// Les séries, animes et documentaires en plusieurs épisodes ont un numéro "tv:...".
+export function isSeries(title: Title) {
+  return title.external_id.startsWith('tv:');
+}
+
 export function yearOf(title: Title) {
   return title.release_date?.slice(0, 4) ?? null;
 }
 
 // ---------- Catalogue (passe par la fonction serveur "catalog") ----------
 
-// Recherche vide = titres populaires.
-export async function fetchCatalog(query: string, page: number): Promise<CatalogPage> {
-  const body = query ? { action: 'search', query, page } : { action: 'popular', page };
-  const { data, error } = await supabase.functions.invoke<CatalogPage>('catalog', { body });
+export async function invokeCatalog<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke<T>('catalog', { body });
   if (data && !error) return data;
 
   if (error instanceof FunctionsHttpError) {
@@ -52,10 +56,15 @@ export async function fetchCatalog(query: string, page: number): Promise<Catalog
   throw new Error(NETWORK_ERROR);
 }
 
+// Recherche vide = titres populaires.
+export function fetchCatalog(query: string, page: number) {
+  return invokeCatalog<CatalogPage>(query ? { action: 'search', query, page } : { action: 'popular', page });
+}
+
 export async function fetchTitle(id: string): Promise<Title | null> {
   const { data, error } = await supabase
     .from('titles')
-    .select('id, media_type, title, original_title, overview, poster_path, release_date')
+    .select('id, external_id, media_type, title, original_title, overview, poster_path, release_date')
     .eq('id', id)
     .maybeSingle();
   if (error) throw new Error('Impossible de charger cette fiche.');
