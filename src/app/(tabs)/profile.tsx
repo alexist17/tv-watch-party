@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +8,7 @@ import { colors } from '../../../lib/theme';
 import { TmdbAttribution } from '../../../lib/TmdbAttribution';
 
 export default function Profile() {
+  const router = useRouter();
   const { session } = useAuth();
   const [username, setUsername] = useState<string>('');
 
@@ -23,6 +25,9 @@ export default function Profile() {
         <Text style={s.name}>@{username}</Text>
         <Text style={s.text}>{session?.user.email}</Text>
       </View>
+      <Pressable style={[s.button, s.spaced]} accessibilityRole="button" onPress={() => router.push('/blocked')}>
+        <Text style={s.buttonText}>Personnes bloquées</Text>
+      </Pressable>
       <Pressable style={s.button} onPress={() => supabase.auth.signOut()}>
         <Text style={s.buttonText}>Se déconnecter</Text>
       </Pressable>
@@ -41,6 +46,7 @@ const s = StyleSheet.create({
   name: { color: colors.text, fontSize: 20, fontWeight: '800', marginBottom: 4 },
   text: { color: colors.muted, fontSize: 15 },
   button: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, alignItems: 'center' },
+  spaced: { marginBottom: 14 },
   credits: { marginTop: 'auto' },
   buttonText: { color: colors.text, fontWeight: '700' },
 });

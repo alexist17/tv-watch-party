@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../lib/auth';
 import { BackButton } from '../../../lib/BackButton';
@@ -9,12 +9,12 @@ import {
   fetchEntry, fetchTitle, isSeries, MEDIA_LABELS, removeEntry, saveEntry, yearOf, type Title, type WatchEntry,
 } from '../../../lib/catalog';
 import { today } from '../../../lib/episodes';
+import { DiscussionScroll } from '../../../lib/DiscussionScroll';
 import { LoadError } from '../../../lib/LoadError';
 import { Poster } from '../../../lib/Poster';
 import { RatingPicker } from '../../../lib/RatingPicker';
 import { SeriesSeasons } from '../../../lib/SeriesSeasons';
 import { colors } from '../../../lib/theme';
-import { TmdbAttribution } from '../../../lib/TmdbAttribution';
 
 const STATUS_LABELS = {
   watchlist: 'Dans votre watchlist',
@@ -74,6 +74,10 @@ export default function TitleDetails() {
     if (userId) run(() => saveEntry(userId, id, { status: 'watchlist' }));
   }
 
+  function markSeen() {
+    if (userId) run(() => saveEntry(userId, id, { status: 'completed', completed_at: today() }));
+  }
+
   function rate(rating: number | null) {
     if (!userId) return;
     if (rating === null || entry?.status === 'completed') run(() => saveEntry(userId, id, { rating }));
@@ -105,7 +109,10 @@ export default function TitleDetails() {
       ) : error || !title ? (
         <LoadError message={error ?? ''} onRetry={() => setAttempt(attempt + 1)} />
       ) : (
-        <ScrollView contentContainerStyle={s.content}>
+        <DiscussionScroll
+          discussion={isSeries(title)
+            ? null
+            : { kind: 'film', id, seen: entry?.status === 'completed', busy, onSeen: markSeen }}>
           <View style={s.poster}><Poster title={title} size="w500" /></View>
           <Text style={s.title}>{title.title}</Text>
           {title.original_title && title.original_title !== title.title ? (
@@ -128,6 +135,12 @@ export default function TitleDetails() {
             </Pressable>
           )}
 
+          {!isSeries(title) && entry?.status !== 'completed' ? (
+            <Pressable style={[s.seenButton, busy && s.disabled]} accessibilityRole="button" disabled={busy} onPress={markSeen}>
+              <Text style={s.buttonText}>J’ai vu ce film</Text>
+            </Pressable>
+          ) : null}
+
           {isSeries(title) ? (
             <SeriesSeasons titleId={id} onFocus={refreshEntry} />
           ) : (
@@ -139,8 +152,7 @@ export default function TitleDetails() {
             <Text style={s.cardTitle}>Résumé</Text>
             <Text style={s.text}>{title.overview ?? 'Pas de résumé disponible en français.'}</Text>
           </View>
-          <TmdbAttribution />
-        </ScrollView>
+        </DiscussionScroll>
       )}
     </SafeAreaView>
   );
@@ -149,12 +161,12 @@ export default function TitleDetails() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1 },
-  content: { padding: 20, paddingTop: 4 },
   poster: { width: 190, alignSelf: 'center', marginBottom: 18 },
   title: { color: colors.text, fontSize: 26, fontWeight: '800', textAlign: 'center' },
   original: { color: colors.muted, fontSize: 14, fontStyle: 'italic', textAlign: 'center', marginTop: 4 },
   info: { color: colors.muted, fontSize: 15, textAlign: 'center', marginTop: 6, marginBottom: 18 },
   button: { backgroundColor: colors.accent, borderRadius: 14, padding: 16, alignItems: 'center', marginBottom: 14 },
+  seenButton: { borderWidth: 1, borderColor: colors.accent, borderRadius: 14, padding: 15, alignItems: 'center', marginBottom: 14 },
   buttonText: { color: colors.text, fontSize: 16, fontWeight: '700' },
   disabled: { opacity: 0.6 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.border, marginBottom: 14 },

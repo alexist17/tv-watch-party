@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../lib/auth';
 import { BackButton } from '../../../lib/BackButton';
@@ -10,10 +10,10 @@ import {
   fetchEpisode, fetchSeasonStats, formatAverage, formatDate, isAired, saveEpisode, stillUrl, unwatchEpisode,
   type Episode, type EpisodeStats,
 } from '../../../lib/episodes';
+import { DiscussionScroll } from '../../../lib/DiscussionScroll';
 import { LoadError } from '../../../lib/LoadError';
 import { RatingPicker } from '../../../lib/RatingPicker';
 import { colors } from '../../../lib/theme';
-import { TmdbAttribution } from '../../../lib/TmdbAttribution';
 
 async function loadStats(episode: Episode) {
   const all = await fetchSeasonStats(episode.title_id, episode.season_number);
@@ -73,7 +73,7 @@ export default function EpisodeScreen() {
       confirm();
       return;
     }
-    Alert.alert('Retirer cet épisode ?', 'Votre note pour cet épisode sera supprimée.', [
+    Alert.alert('Retirer cet épisode ?', 'Votre note sera supprimée et la discussion sera de nouveau cachée.', [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Retirer', style: 'destructive', onPress: confirm },
     ]);
@@ -89,7 +89,10 @@ export default function EpisodeScreen() {
       ) : !episode ? (
         <ActivityIndicator style={s.loading} color={colors.accent} />
       ) : (
-        <ScrollView contentContainerStyle={s.content}>
+        <DiscussionScroll
+          discussion={isAired(episode)
+            ? { kind: 'episode', id, seen: !!stats?.watched, busy, onSeen: () => save(null) }
+            : null}>
           {still ? <Image source={still} style={s.still} contentFit="cover" transition={200} accessible={false} /> : null}
           <Text style={s.info}>
             {episode.series} · Saison {episode.season_number}, épisode {episode.episode_number}
@@ -133,8 +136,7 @@ export default function EpisodeScreen() {
             <Text style={s.cardTitle}>Résumé</Text>
             <Text style={s.text}>{episode.overview ?? 'Pas de résumé disponible en français.'}</Text>
           </View>
-          <TmdbAttribution />
-        </ScrollView>
+        </DiscussionScroll>
       )}
     </SafeAreaView>
   );
@@ -143,7 +145,6 @@ export default function EpisodeScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   loading: { flex: 1 },
-  content: { padding: 20, paddingTop: 4 },
   still: { width: '100%', aspectRatio: 16 / 9, borderRadius: 16, marginBottom: 16, backgroundColor: colors.card },
   title: { color: colors.text, fontSize: 24, fontWeight: '800', marginVertical: 6 },
   info: { color: colors.muted, fontSize: 14, lineHeight: 20 },
