@@ -1,4 +1,5 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
+import { hasFilters, type DiscoverFilters } from './discoverFilters';
 import { supabase } from './supabase';
 
 export type MediaType = 'movie' | 'tv' | 'anime' | 'documentary';
@@ -56,9 +57,11 @@ export async function invokeCatalog<T>(body: Record<string, unknown>): Promise<T
   throw new Error(NETWORK_ERROR);
 }
 
-// Recherche vide = titres populaires.
-export function fetchCatalog(query: string, page: number) {
-  return invokeCatalog<CatalogPage>(query ? { action: 'search', query, page } : { action: 'popular', page });
+// Les filtres ne s'appliquent pas à une recherche. Sans recherche ni filtre : les populaires de la semaine.
+export function fetchCatalog(query: string, filters: DiscoverFilters, page: number) {
+  if (query) return invokeCatalog<CatalogPage>({ action: 'search', query, page });
+  if (hasFilters(filters)) return invokeCatalog<CatalogPage>({ action: 'discover', ...filters, page });
+  return invokeCatalog<CatalogPage>({ action: 'popular', page });
 }
 
 export async function fetchTitle(id: string): Promise<Title | null> {

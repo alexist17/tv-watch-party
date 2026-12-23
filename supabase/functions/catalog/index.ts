@@ -9,6 +9,10 @@
 // Demandes acceptées (méthode POST) :
 //   { "action": "popular", "page": 1 }
 //   { "action": "search", "query": "matrix", "page": 1 }
+//   { "action": "discover", "sort": "new", "type": "tv", "genre": "drama", "page": 1 }
+//       sort  : popular, new, top, upcoming
+//       type  : all, movie, tv, anime, documentary
+//       genre : une clé de la liste GENRES, ou null
 //   { "action": "seasons", "title_id": "..." }                      liste des saisons
 //   { "action": "episodes", "title_id": "...", "season_number": 1 }  épisodes d'une saison
 //
@@ -26,6 +30,35 @@ const MAX_QUERY_LENGTH = 100;
 // Numéros des genres chez TMDB
 const GENRE_ANIMATION = 16;
 const GENRE_DOCUMENTARY = 99;
+const GENRE_NEWS = 10763;
+const GENRE_TALK = 10767;
+
+// Nos genres, traduits en numéros TMDB. Les films et les séries n'ont pas
+// les mêmes : une liste vide veut dire que TMDB n'a pas ce genre.
+const GENRES = {
+  action: { movie: [28, 12], tv: [10759] },
+  comedy: { movie: [35], tv: [35] },
+  drama: { movie: [18], tv: [18] },
+  scifi: { movie: [878, 14], tv: [10765] },
+  crime: { movie: [80], tv: [80] },
+  thriller: { movie: [53], tv: [] },
+  horror: { movie: [27], tv: [] },
+  romance: { movie: [10749], tv: [] },
+  mystery: { movie: [9648], tv: [9648] },
+  animation: { movie: [16], tv: [16] },
+  family: { movie: [10751], tv: [10751] },
+  history: { movie: [36, 10752], tv: [10768] },
+} satisfies Record<string, Record<'movie' | 'tv', number[]>>;
+
+const SORTS = ['popular', 'new', 'top', 'upcoming'] as const;
+const TYPES = ['all', 'movie', 'tv', 'anime', 'documentary'] as const;
+
+const NEW_DAYS = 90; // "Nouveautés" : sorties des 3 derniers mois
+const UPCOMING_DAYS = 180; // "Bientôt" : sorties des 6 prochains mois
+// Nombre de votes minimum pour être "mieux noté" : sans cela, un titre
+// avec un seul vote de 10/10 serait premier.
+const MIN_VOTES = 200;
+const MIN_VOTES_DOCUMENTARY = 50;
 
 type TmdbItem = {
   id: number;
@@ -41,7 +74,11 @@ type TmdbItem = {
   release_date?: string;
   first_air_date?: string;
   genre_ids?: number[];
+  popularity?: number;
+  vote_average?: number;
 };
+
+type TmdbPage = { results?: TmdbItem[]; total_pages?: number };
 
 type TmdbSeason = { season_number: number; name?: string; episode_count?: number; air_date?: string | null };
 
@@ -56,6 +93,13 @@ type TmdbEpisode = {
 };
 
 type ListRequest = { action: 'popular' | 'search'; query: string; page: number };
+type DiscoverRequest = {
+  action: 'discover';
+  sort: (typeof SORTS)[number];
+  type: (typeof TYPES)[number];
+  genre: keyof typeof GENRES | null;
+  page: number;
+};
 type SeriesRequest =
   | { action: 'seasons'; titleId: string }
   | { action: 'episodes'; titleId: string; season: number };
@@ -68,7 +112,7 @@ function fail(status: number, message: string) {
 }
 
 // Contrôle ce que l'app envoie. Renvoie null si la demande est incorrecte.
-function readRequest(body: unknown): ListRequest | SeriesRequest | null {
+function readRequest(body: unknown): ListRequest | DiscoverRequest | SeriesRequest | null {
   if (typeof body !== 'object' || body === null) return null;
   const { action, query, page = 1, title_id: titleId, season_number: season } = body as Record<string, unknown>;
 
@@ -81,6 +125,12 @@ function readRequest(body: unknown): ListRequest | SeriesRequest | null {
 
   if (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > MAX_PAGE) return null;
   if (action === 'popular') return { action, query: '', page };
+  if (action === 'discover') {
+    const { sort, type, genre = null } = body as Record<string, unknown>;
+    if (!SORTS.includes(sort as DiscoverRequest['sort']) || !TYPES.includes(type as DiscoverRequest['type'])) return null;
+    if (genre !== null && (typeof genre !== 'string' || !Object.hasOwn(GENRES, genre))) return null;
+    return { action, sort, type, genre, page } as DiscoverRequest;
+  }
   if (action === 'search' && typeof query === 'string') {
     const text = query.trim();
     if (text.length >= 1 && text.length <= MAX_QUERY_LENGTH) return { action, query: text, page };
@@ -126,13 +176,77 @@ function toRow(item: TmdbItem) {
 }
 
 // ---------- Titres populaires et recherche ----------
-async function listTitles(request: ListRequest, token: string, db: SupabaseClient) {
-  const params: Record<string, string> = { page: String(request.page) };
-  if (request.action === 'search') Object.assign(params, { query: request.query, include_adult: 'false' });
+function listTitles(request: ListRequest, token: string) {
+  const page = String(request.page);
+  return request.action === 'search'
+    ? askTmdb<TmdbPage>('/search/multi', token, { page, query: request.query, include_adult: 'false' })
+    : askTmdb<TmdbPage>('/trending/all/week', token, { page });
+}
 
-  const tmdb = await askTmdb<{ results?: TmdbItem[]; total_pages?: number }>(
-    request.action === 'search' ? '/search/multi' : '/trending/all/week', token, params);
+// ---------- Découvrir avec des filtres ----------
+// La date du jour, plus ou moins quelques jours, au format 2026-12-24.
+function dayFromNow(days: number) {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
 
+async function discoverTitles(request: DiscoverRequest, token: string): Promise<TmdbPage> {
+  const { sort, type, genre, page } = request;
+
+  // Un anime = animation + langue japonaise. Même règle que mediaTypeOf.
+  const required = type === 'anime' ? GENRE_ANIMATION : type === 'documentary' ? GENRE_DOCUMENTARY : null;
+  const kinds = type === 'movie' || type === 'tv' ? [type] : (['movie', 'tv'] as const);
+
+  // TMDB sépare les films et les séries : on pose une question pour chacun.
+  const questions = kinds.flatMap((kind) => {
+    const ids: number[] | null = genre && GENRES[genre][kind];
+    // Dans "with_genres", "|" veut dire "ou" et "," veut dire "et". On ne peut
+    // pas mélanger les deux : s'il faut les deux, on pose une question par genre.
+    const filters = !ids ? [required ? String(required) : '']
+      : ids.length === 0 ? []
+      : required ? ids.map((id) => `${required},${id}`)
+      : [ids.join('|')];
+    return filters.map((withGenres) => ({ kind, withGenres }));
+  });
+
+  const pages = await Promise.all(questions.map(async ({ kind, withGenres }) => {
+    const date = kind === 'movie' ? 'primary_release_date' : 'first_air_date';
+    const params: Record<string, string> = {
+      page: String(page),
+      include_adult: 'false',
+      sort_by: sort === 'top' ? 'vote_average.desc' : 'popularity.desc',
+    };
+    if (withGenres) params.with_genres = withGenres;
+    if (type === 'anime') params.with_original_language = 'ja';
+    if (sort === 'top') {
+      params['vote_count.gte'] = String(type === 'documentary' ? MIN_VOTES_DOCUMENTARY : MIN_VOTES);
+    } else if (sort === 'new') {
+      params[`${date}.gte`] = dayFromNow(-NEW_DAYS);
+      params[`${date}.lte`] = dayFromNow(0);
+    } else if (sort === 'upcoming') {
+      params[`${date}.gte`] = dayFromNow(1);
+      params[`${date}.lte`] = dayFromNow(UPCOMING_DAYS);
+    }
+    const found = await askTmdb<TmdbPage>(`/discover/${kind}`, token, params);
+    return {
+      total_pages: found.total_pages,
+      // Ici, TMDB ne précise pas le type : on l'ajoute.
+      results: (found.results ?? []).map((item) => ({ ...item, media_type: kind })),
+    };
+  }));
+
+  const score = (item: TmdbItem) => (sort === 'top' ? item.vote_average : item.popularity) ?? 0;
+  return {
+    total_pages: Math.max(1, ...pages.map((found) => found.total_pages ?? 1)),
+    results: pages
+      .flatMap((found) => found.results)
+      // Les journaux et les talk-shows quotidiens rempliraient la liste.
+      .filter((item) => !item.genre_ids?.some((id) => id === GENRE_NEWS || id === GENRE_TALK))
+      .sort((a, b) => score(b) - score(a)),
+  };
+}
+
+// Range les titres trouvés dans la base et les renvoie à l'app.
+async function saveTitles(tmdb: TmdbPage, page: number, db: SupabaseClient) {
   // On garde les films et séries (pas les personnes), sans contenu adulte.
   // La Map évite d'enregistrer deux fois le même titre.
   const rows = new Map<string, ReturnType<typeof toRow>>();
@@ -143,7 +257,7 @@ async function listTitles(request: ListRequest, token: string, db: SupabaseClien
   }
 
   const totalPages = Math.min(tmdb.total_pages ?? 1, MAX_PAGE);
-  if (rows.size === 0) return Response.json({ titles: [], page: request.page, total_pages: totalPages });
+  if (rows.size === 0) return Response.json({ titles: [], page, total_pages: totalPages });
 
   const { data, error } = await db
     .from('titles')
@@ -154,7 +268,7 @@ async function listTitles(request: ListRequest, token: string, db: SupabaseClien
   // On remet les titres dans l'ordre choisi par TMDB.
   const order = [...rows.keys()];
   const titles = data.sort((a, b) => order.indexOf(a.external_id) - order.indexOf(b.external_id));
-  return Response.json({ titles, page: request.page, total_pages: totalPages });
+  return Response.json({ titles, page, total_pages: totalPages });
 }
 
 // ---------- Saisons et épisodes d'une série ----------
@@ -224,7 +338,9 @@ export default {
       const db = ctx.supabaseAdmin as unknown as SupabaseClient;
       return request.action === 'seasons' || request.action === 'episodes'
         ? await listSeries(request, token, db)
-        : await listTitles(request, token, db);
+        : await saveTitles(
+          request.action === 'discover' ? await discoverTitles(request, token) : await listTitles(request, token),
+          request.page, db);
     } catch (error) {
       // Le détail reste dans les journaux du serveur, pas dans l'app.
       console.error('Erreur catalogue :', error instanceof Error ? error.message : error);

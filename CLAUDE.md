@@ -64,6 +64,15 @@ Application mobile Expo / React Native, avec Supabase (région Francfort) et Rev
 - Réponses : un seul niveau. Supprimer ou masquer un commentaire emporte ses réponses. Tri « Populaires » (réactions + réponses) ou « Récents », fait par la base.
 - Limites dans la base : 5 commentaires par minute, 60 par heure, 30 réactions par minute.
 
+### Découvrir (choix validés)
+
+- Filtres : type, tri (Populaires, Nouveautés, Mieux notés, Bientôt) et genre. Les clés sont écrites à deux endroits, à garder identiques : `lib/discoverFilters.ts` et `supabase/functions/catalog`.
+- Historique de recherche : gardé sur le téléphone seulement, 10 recherches au maximum, séparé par compte.
+
+### En pause
+
+- GIF dans les commentaires : mis de côté par l'utilisateur le 24/12/2026. KLIPY interdit de passer par notre serveur sans accord écrit. Ne pas commencer sans nouvelle demande.
+
 ## Vérification
 
 - Contrôle TypeScript : `npx tsc --noEmit`

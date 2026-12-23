@@ -8,7 +8,7 @@ import { BackButton } from '../../../lib/BackButton';
 import {
   fetchEntry, fetchTitle, isSeries, MEDIA_LABELS, removeEntry, saveEntry, yearOf, type Title, type WatchEntry,
 } from '../../../lib/catalog';
-import { today } from '../../../lib/episodes';
+import { formatDate, today } from '../../../lib/episodes';
 import { DiscussionScroll } from '../../../lib/DiscussionScroll';
 import { LoadError } from '../../../lib/LoadError';
 import { Poster } from '../../../lib/Poster';
@@ -100,6 +100,10 @@ export default function TitleDetails() {
     ]);
   }
 
+  // Un film pas encore sorti ne peut être ni noté ni commenté.
+  const upcomingFilm = !!title?.release_date && !isSeries(title) && title.release_date > today()
+    && entry?.status !== 'completed';
+
   return (
     <SafeAreaView style={s.container}>
       <BackButton />
@@ -110,7 +114,7 @@ export default function TitleDetails() {
         <LoadError message={error ?? ''} onRetry={() => setAttempt(attempt + 1)} />
       ) : (
         <DiscussionScroll
-          discussion={isSeries(title)
+          discussion={isSeries(title) || upcomingFilm
             ? null
             : { kind: 'film', id, seen: entry?.status === 'completed', busy, onSeen: markSeen }}>
           <View style={s.poster}><Poster title={title} size="w500" /></View>
@@ -135,7 +139,7 @@ export default function TitleDetails() {
             </Pressable>
           )}
 
-          {!isSeries(title) && entry?.status !== 'completed' ? (
+          {!isSeries(title) && !upcomingFilm && entry?.status !== 'completed' ? (
             <Pressable style={[s.seenButton, busy && s.disabled]} accessibilityRole="button" disabled={busy} onPress={markSeen}>
               <Text style={s.buttonText}>J’ai vu ce film</Text>
             </Pressable>
@@ -143,6 +147,12 @@ export default function TitleDetails() {
 
           {isSeries(title) ? (
             <SeriesSeasons titleId={id} onFocus={refreshEntry} />
+          ) : upcomingFilm ? (
+            <View style={s.card}>
+              <Text style={s.text}>
+                Sortie prévue le {formatDate(title.release_date!)}. Vous pourrez noter ce film et en discuter après sa sortie.
+              </Text>
+            </View>
           ) : (
             <RatingPicker label="Notez ce film" hint="Noter un film le marque comme vu."
               value={entry?.rating ?? null} disabled={busy} onChange={rate} />
