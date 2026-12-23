@@ -41,7 +41,15 @@ Application mobile Expo / React Native, avec Supabase (région Francfort) et Rev
 - Fichiers déjà appliqués dans Supabase, à ne jamais modifier :
   - `01_schema_fondations.sql`
   - `02_corrections_fondations.sql` (appliqué le 23/12/2026, les trois contrôles affichent OK)
-- Prochain fichier à créer : `03_...sql`.
+  - `03_catalogue_serveur.sql` (appliqué le 23/12/2026)
+- Prochain fichier à créer : `04_...sql`.
+
+### Catalogue TMDB
+
+- Fonction serveur `supabase/functions/catalog`, déployée dans Supabase. Après une modification, il faut la redéployer.
+- Le jeton TMDB est dans les secrets Supabase (`TMDB_READ_TOKEN`), jamais dans l'app, `.env` ou Git.
+- Usage commercial de TMDB : accord écrit nécessaire avant le lancement (sales@themoviedb.org).
+- À faire avant le lancement : limiter le nombre de recherches par utilisateur.
 
 ## Vérification
 
