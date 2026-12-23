@@ -1,13 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native';
 import { useAuth } from './auth';
+import { CommentThread } from './CommentThread';
 import {
-  blockUser, COMMENT_MAX_LENGTH, COMMENTS_PER_PAGE, deleteComment, fetchCommentCount, fetchComments, fetchReactions,
-  postComment, REACTIONS, setReaction, timeAgo, type Comment, type ReactionCount, type ReactionKind, type Target,
+  blockUser, COMMENT_MAX_LENGTH, COMMENTS_PER_PAGE, deleteComment, fetchCommentCount, fetchCommentReactions,
+  fetchComments, fetchReactions, postComment, REACTIONS, setReaction,
+  type Comment, type CommentSort, type ReactionCount, type ReactionKind, type RootComment, type Target,
 } from './comments';
 import { LoadError } from './LoadError';
 import { ReportModal } from './ReportModal';
 import { colors } from './theme';
+import { useAction } from './useAction';
+
+const SORTS: { sort: CommentSort; label: string }[] = [
+  { sort: 'popular', label: 'Populaires' },
+  { sort: 'recent', label: 'Récents' },
+];
 
 // Faux texte affiché flouté. Les vrais commentaires ne sont jamais envoyés
 // au téléphone avant que l'épisode ou le film soit marqué comme vu.
@@ -23,7 +31,7 @@ export type DiscussionProps = {
   seen: boolean;
   busy: boolean;
   onSeen: () => void; // appui sur "J'ai vu"
-  onComposerFocus?: () => void;
+  onComposerFocus?: (view: ViewInstance | null) => void;
 };
 
 export function Discussion({ kind, id, seen, busy, onSeen, onComposerFocus }: DiscussionProps) {
@@ -32,12 +40,16 @@ export function Discussion({ kind, id, seen, busy, onSeen, onComposerFocus }: Di
   const target: Target = useMemo(() => (kind === 'episode' ? { episodeId: id } : { titleId: id }), [kind, id]);
 
   const [count, setCount] = useState<number | null>(null);
-  const [comments, setComments] = useState<Comment[] | null>(null);
+  const [comments, setComments] = useState<RootComment[] | null>(null);
+  const [commentReactions, setCommentReactions] = useState<Map<string, ReactionCount[]>>(new Map());
+  const [sort, setSort] = useState<CommentSort>('popular');
+  const [version, setVersion] = useState(0); // change à chaque rechargement complet
   const [hasMore, setHasMore] = useState(false);
   const [reactions, setReactions] = useState<ReactionCount[]>([]);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [working, setWorking] = useState(false);
+  const { busy: working, run } = useAction();
+  const composer = useRef<ViewInstance>(null);
   const [reported, setReported] = useState<string | null>(null);
 
   const load = useCallback(
@@ -46,10 +58,13 @@ export function Discussion({ kind, id, seen, busy, onSeen, onComposerFocus }: Di
       try {
         const [newCount, newComments, newReactions] = await Promise.all([
           fetchCommentCount(target),
-          seen ? fetchComments(target) : null,
+          seen ? fetchComments(target, sort, 0) : null,
           seen ? fetchReactions(target) : [],
         ]);
+        const newCommentReactions = await fetchCommentReactions((newComments ?? []).map((comment) => comment.id));
         if (!isActive()) return;
+        setCommentReactions(newCommentReactions);
+        setVersion((current) => current + 1);
         setCount(newCount);
         setComments(newComments);
         setHasMore(newComments?.length === COMMENTS_PER_PAGE);
@@ -58,42 +73,37 @@ export function Discussion({ kind, id, seen, busy, onSeen, onComposerFocus }: Di
         if (isActive()) setError((e as Error).message);
       }
     },
-    [target, seen],
+    [target, seen, sort],
   );
 
   useEffect(() => {
     let active = true;
     setComments(null); // rien de la discussion ne reste en mémoire si on la reverrouille
-    setReactions([]);
+    if (!seen) setReactions([]);
     load(() => active);
     return () => {
       active = false;
     };
-  }, [load]);
-
-  async function run(action: () => Promise<void>) {
-    setWorking(true);
-    try {
-      await action();
-    } catch (e) {
-      Alert.alert('Oups', (e as Error).message);
-    }
-    setWorking(false);
-  }
+  }, [load, seen]);
 
   const send = () =>
     run(async () => {
       if (!userId) return;
-      const added = await postComment(userId, target, draft.trim());
+      const added = await postComment(userId, target, draft.trim(), null);
       setDraft('');
-      setComments((current) => [added, ...(current ?? [])]);
+      setComments((current) => [{ ...added, replies: 0, reactions: 0 }, ...(current ?? [])]);
       setCount((current) => (current ?? 0) + 1);
     });
 
   const loadMore = () =>
     run(async () => {
-      const older = await fetchComments(target, comments?.at(-1)?.created_at);
-      setComments((current) => [...(current ?? []), ...older]);
+      const known = comments ?? [];
+      const older = await fetchComments(target, sort, known.length);
+      const olderReactions = await fetchCommentReactions(older.map((comment) => comment.id));
+      const ids = new Set(known.map((comment) => comment.id));
+      setCommentReactions((current) => new Map([...current, ...olderReactions]));
+      // Le classement a pu bouger entre-temps : on évite les doublons.
+      setComments([...known, ...older.filter((comment) => !ids.has(comment.id))]);
       setHasMore(older.length === COMMENTS_PER_PAGE);
     });
 
@@ -106,7 +116,7 @@ export function Discussion({ kind, id, seen, busy, onSeen, onComposerFocus }: Di
     });
 
   function askDelete(comment: Comment) {
-    Alert.alert('Supprimer ce commentaire ?', 'Cette action est définitive.', [
+    Alert.alert('Supprimer ce commentaire ?', 'Ses réponses seront aussi supprimées. Cette action est définitive.', [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Supprimer', style: 'destructive', onPress: () => run(async () => { await deleteComment(comment.id); await load(); }) },
     ]);
@@ -168,9 +178,12 @@ export function Discussion({ kind, id, seen, busy, onSeen, onComposerFocus }: Di
         })}
       </View>
 
-      <TextInput style={s.input} value={draft} onChangeText={setDraft} onFocus={onComposerFocus} multiline
-        maxLength={COMMENT_MAX_LENGTH} placeholder={`Que pensez-vous de ${thing} ?`} placeholderTextColor={colors.muted}
-        accessibilityLabel="Votre commentaire" />
+      <View ref={composer}>
+        <TextInput style={s.input} value={draft} onChangeText={setDraft} multiline
+          onFocus={() => onComposerFocus?.(composer.current)}
+          maxLength={COMMENT_MAX_LENGTH} placeholder={`Que pensez-vous de ${thing} ?`} placeholderTextColor={colors.muted}
+          accessibilityLabel="Votre commentaire" />
+      </View>
       <Text style={s.hint}>
         Visible par toutes les personnes qui ont vu {thing}, même si votre profil est privé. Ne dévoilez pas la suite !
         {draft.length > COMMENT_MAX_LENGTH - 100 ? ` (${draft.length}/${COMMENT_MAX_LENGTH})` : ''}
@@ -180,33 +193,25 @@ export function Discussion({ kind, id, seen, busy, onSeen, onComposerFocus }: Di
         <Text style={s.buttonText}>Publier</Text>
       </Pressable>
 
+      {count ? (
+        <View style={s.sorts} accessibilityRole="radiogroup">
+          {SORTS.map((item) => (
+            <Pressable key={item.sort} style={[s.sort, item.sort === sort && s.sortActive]} onPress={() => setSort(item.sort)}
+              accessibilityRole="radio" accessibilityState={{ checked: item.sort === sort }}>
+              <Text style={s.sortText}>{item.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
       {comments === null ? (
         <ActivityIndicator style={s.loading} color={colors.accent} />
       ) : (
         comments.map((comment) => (
-          <View key={comment.id} style={s.comment}>
-            <Text style={s.author}>
-              @{comment.username} <Text style={s.date}>· {timeAgo(comment.created_at)}</Text>
-            </Text>
-            {comment.is_hidden ? <Text style={s.hiddenLabel}>Masqué par la modération</Text> : null}
-            <Text style={s.body}>{comment.body}</Text>
-            <View style={s.actions}>
-              {comment.author_id === userId ? (
-                <Pressable onPress={() => askDelete(comment)} disabled={working} hitSlop={10} accessibilityRole="button">
-                  <Text style={s.action}>Supprimer</Text>
-                </Pressable>
-              ) : (
-                <>
-                  <Pressable onPress={() => setReported(comment.id)} hitSlop={10} accessibilityRole="button">
-                    <Text style={s.action}>Signaler</Text>
-                  </Pressable>
-                  <Pressable onPress={() => askBlock(comment)} disabled={working} hitSlop={10} accessibilityRole="button">
-                    <Text style={s.action}>Bloquer</Text>
-                  </Pressable>
-                </>
-              )}
-            </View>
-          </View>
+          <CommentThread key={`${version}:${comment.id}`} comment={comment} target={target} userId={userId ?? ''}
+            reactions={commentReactions.get(comment.id) ?? []} onComposerFocus={onComposerFocus}
+            onReplied={() => setCount((current) => (current ?? 0) + 1)}
+            onReport={(item) => setReported(item.id)} onBlock={askBlock} onDelete={askDelete} />
         ))
       )}
       {hasMore ? (
@@ -241,12 +246,9 @@ const s = StyleSheet.create({
   reactionTotal: { color: colors.muted, fontSize: 12, fontWeight: '700', marginTop: 2 },
   input: { backgroundColor: colors.bg, color: colors.text, borderRadius: 12, padding: 12, fontSize: 15, minHeight: 80, textAlignVertical: 'top', borderWidth: 1, borderColor: colors.border },
   loading: { marginTop: 20 },
-  comment: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 16, paddingTop: 14 },
-  author: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  date: { color: colors.muted, fontWeight: '400', fontSize: 13 },
-  hiddenLabel: { color: colors.muted, fontSize: 13, fontStyle: 'italic', marginTop: 4 },
-  body: { color: colors.text, fontSize: 15, lineHeight: 21, marginTop: 5 },
-  actions: { flexDirection: 'row', gap: 20, marginTop: 10 },
-  action: { color: colors.muted, fontSize: 13, textDecorationLine: 'underline' },
+  sorts: { flexDirection: 'row', gap: 8, marginTop: 20 },
+  sort: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
+  sortActive: { borderColor: colors.accent, backgroundColor: 'rgba(124, 92, 255, 0.25)' },
+  sortText: { color: colors.text, fontSize: 14, fontWeight: '700' },
   more: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, alignItems: 'center', marginTop: 16 },
 });

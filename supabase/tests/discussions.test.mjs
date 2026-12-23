@@ -26,7 +26,7 @@ const FILM = 'bbbbbbbb-0000-0000-0000-000000000002';
 let db;
 
 // Imite une base Supabase vide : rôles, comptes, et droits larges par défaut.
-async function createDatabase() {
+async function createDatabase(migrations = files) {
   const base = new PGlite();
   await base.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
@@ -38,7 +38,7 @@ async function createDatabase() {
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
   `);
-  for (const name of files) await base.exec(readSql(name));
+  for (const name of migrations) await base.exec(readSql(name));
   await base.exec(`
     insert into auth.users (id) values ('${ALICE}'), ('${BOB}'), ('${MODO}');
     insert into public.user_roles values ('${MODO}', 'moderator');
@@ -56,7 +56,7 @@ async function as(user, sql) {
   try {
     return (await db.query(sql)).rows;
   } finally {
-    await db.exec('reset role');
+    await db.exec(`reset role; select set_config('app.uid', '', false)`);
   }
 }
 
@@ -270,6 +270,154 @@ describe('Blocage, dans les deux sens', () => {
   });
 });
 
+describe('Réponses et réactions aux commentaires', () => {
+  let root;
+  const reply = (user, parent = root, body = 'Réponse', target = `'${EP1}', null`) =>
+    as(user, `insert into public.comments (author_id, parent_id, episode_id, title_id, body)
+              values ('${user}', '${parent}', ${target}, '${body}')`);
+  const reactTo = (user, kind = 'dislike', id = root) =>
+    as(user, `insert into public.reactions (user_id, comment_id, kind) values ('${user}', '${id}', '${kind}')`);
+  const commentTotals = (user) => as(user, `select kind, total, mine from public.comment_reaction_counts(array['${root}'::uuid])`);
+  const list = (user, sort = 'recent', offset = 0) =>
+    as(user, `select * from public.list_comments('${EP1}', null, '${sort}', ${offset})`);
+  const GONE = /plus disponible/;
+
+  beforeEach(async () => {
+    await sees(ALICE);
+    await comment(ALICE);
+    [{ id: root }] = await comments(ALICE);
+  });
+
+  test('PREUVE : sans avoir vu, ni réponses, ni réactions aux commentaires', async () => {
+    await reply(ALICE);
+    await reactTo(ALICE);
+    await assertBobSeesNothing();
+    assert.equal((await commentTotals(BOB)).length, 0);
+    for (const sort of ['recent', 'popular']) assert.equal((await list(BOB, sort)).length, 0);
+    await assert.rejects(reply(BOB), RLS);
+    await assert.rejects(reactTo(BOB), RLS);
+    assert.equal(await count(BOB), 2); // seulement le nombre
+
+    await sees(BOB);
+    assert.equal((await comments(BOB)).length, 2);
+    assert.deepEqual(await commentTotals(BOB), [{ kind: 'dislike', total: 1, mine: false }]);
+    const [item] = await list(BOB);
+    assert.equal(item.id, root);
+    assert.match(item.username, /^user_/);
+    assert.deepEqual([item.replies, item.reactions], [1, 1]);
+  });
+
+  test('un visiteur non connecté ne reçoit rien', async () => {
+    await assert.rejects(commentTotals(null), DENIED);
+    await assert.rejects(list(null), DENIED);
+    await assert.rejects(as(null, `select public.can_see_parent('${root}')`), DENIED);
+  });
+
+  test('une réponse reste dans la même discussion, sur un seul niveau', async () => {
+    await sees(ALICE, EP2);
+    await assert.rejects(reply(ALICE, root, 'x', `'${EP2}', null`), GONE);
+    await reply(ALICE);
+    const child = (await comments(ALICE)).find((row) => row.parent_id);
+    await assert.rejects(reply(ALICE, child.id), GONE);
+    await assert.rejects(reply(ALICE, EP1), GONE); // identifiant inexistant
+  });
+
+  test('tri : récents, ou populaires (réactions + réponses)', async () => {
+    // Trois commentaires, du plus ancien au plus récent : root, B, C.
+    await comment(ALICE, 'B');
+    await comment(ALICE, 'C');
+    await db.exec(`update public.comments set created_at = now() - case body when 'B' then interval '1 hour'
+      when 'C' then interval '0' else interval '2 hours' end`);
+    const order = async (sort) => (await list(ALICE, sort)).map((row) => (row.id === root ? 'root' : row.body));
+    assert.deepEqual(await order('recent'), ['C', 'B', 'root']);
+    assert.deepEqual(await order('popular'), ['C', 'B', 'root']); // à égalité : le plus récent
+
+    const b = (await list(ALICE)).find((row) => row.body === 'B');
+    await reactTo(ALICE, 'like', b.id);
+    await reply(ALICE);
+    await sees(BOB);
+    await reactTo(BOB);
+    assert.deepEqual(await order('popular'), ['root', 'B', 'C']); // 2, 1 et 0 interactions
+    assert.deepEqual(await order('recent'), ['C', 'B', 'root']);
+
+    await block(ALICE, BOB); // les interactions d'une personne bloquée ne comptent plus
+    assert.deepEqual((await list(ALICE, 'popular')).map((row) => row.reactions + row.replies), [1, 1, 0]);
+  });
+
+  test('la liste arrive 30 par 30', async () => {
+    await db.exec(`insert into public.comments (author_id, episode_id, body)
+      select '${ALICE}', '${EP1}', 'n' || i from generate_series(1, 34) i`);
+    for (const sort of ['recent', 'popular']) {
+      const pages = [await list(ALICE, sort), await list(ALICE, sort, 30)];
+      assert.deepEqual(pages.map((page) => page.length), [30, 5]);
+      assert.equal(new Set(pages.flat().map((row) => row.id)).size, 35);
+    }
+  });
+
+  test('une seule réaction par commentaire, modifiable, et seulement la sienne', async () => {
+    await sees(BOB);
+    await reactTo(BOB);
+    await assert.rejects(reactTo(BOB, 'like'), /duplicate key/);
+    await as(BOB, `update public.reactions set kind = 'like' where comment_id = '${root}'`);
+    await as(ALICE, `update public.reactions set kind = 'sad' where comment_id = '${root}'`);
+    assert.deepEqual(await commentTotals(BOB), [{ kind: 'like', total: 1, mine: true }]);
+    await assert.rejects(as(BOB, `insert into public.reactions (user_id, comment_id, kind) values ('${ALICE}', '${root}', 'like')`), RLS);
+  });
+
+  for (const [name, blocker, blocked] of [['Alice bloque Bob', ALICE, BOB], ['Bob bloque Alice', BOB, ALICE]]) {
+    test(`${name} : réponses et réactions disparaissent dans les deux sens`, async () => {
+      await sees(BOB);
+      await reply(BOB);
+      await reactTo(BOB);
+      await sees(MODO);
+      await reply(MODO, root, 'Réponse d’une autre personne');
+      assert.equal((await comments(BOB)).length, 3);
+
+      await block(blocker, blocked);
+      // Bob ne voit plus rien : tout est sous le commentaire d'Alice.
+      assert.equal((await comments(BOB)).length, 0);
+      assert.equal((await commentTotals(BOB)).length, 0);
+      assert.equal(await count(BOB), 0);
+      await assert.rejects(reply(BOB), GONE);
+      // Alice voit son commentaire et l'autre réponse, plus rien de Bob.
+      assert.deepEqual((await comments(ALICE)).map((row) => row.author_id).sort(), [ALICE, MODO]);
+      assert.equal((await commentTotals(ALICE)).length, 0);
+      assert.equal(await count(ALICE), 2);
+    });
+  }
+
+  test('masquer un commentaire cache aussi ses réponses', async () => {
+    await sees(BOB);
+    await reply(BOB);
+    await as(MODO, `select public.moderate_content('comment', '${root}', true)`);
+    assert.equal((await comments(BOB)).length, 0);
+    assert.equal(await count(BOB), 0);
+    await assert.rejects(reply(BOB), GONE);
+  });
+
+  test('supprimer un commentaire supprime ses réponses et leurs réactions', async () => {
+    await sees(BOB);
+    await reply(BOB);
+    await reactTo(BOB);
+    await as(ALICE, `delete from public.comments where id = '${root}'`);
+    assert.equal((await db.query('select 1 from public.comments')).rows.length, 0);
+    assert.equal((await db.query('select 1 from public.reactions')).rows.length, 0);
+  });
+
+  test('les réponses comptent dans la limite de 5 par minute', async () => {
+    for (let i = 0; i < 4; i++) await reply(ALICE, root, `n${i}`);
+    await assert.rejects(reply(ALICE), /trop vite/);
+  });
+
+  test('on peut répondre et réagir à propos d’un film', async () => {
+    await as(ALICE, `insert into public.watch_entries (user_id, title_id, status) values ('${ALICE}', '${FILM}', 'completed')`);
+    const [film] = await as(ALICE, `insert into public.comments (author_id, title_id, body) values ('${ALICE}', '${FILM}', 'Top') returning id`);
+    await reply(ALICE, film.id, 'Oui', `null, '${FILM}'`);
+    await reactTo(ALICE, 'fire', film.id);
+    assert.equal((await as(ALICE, `select public.discussion_count(null, '${FILM}') as n`))[0].n, 2);
+  });
+});
+
 describe('Modération et signalements', () => {
   const report = (user, id, reason, details = 'null') =>
     as(user, `insert into public.reports (reporter_id, target_type, target_id, reason, details)
@@ -396,6 +544,8 @@ describe('Droits des fonctions', () => {
 
 describe('Fichiers SQL', () => {
   test('le fichier 05 passe deux fois, garde les données et affiche six OK', async () => {
+    await db.close();
+    db = await createDatabase(files.filter((name) => name < '06')); // comme avant le fichier 06
     await sees(ALICE);
     await comment(ALICE);
     await react(ALICE);
@@ -403,6 +553,17 @@ describe('Fichiers SQL', () => {
     assert.deepEqual(results.at(-1).rows.map((row) => row.resultat), Array(6).fill('OK'));
     assert.equal(results.at(-2).rows.length, 7);
     assert.equal(results.at(-3).rows.length, 5);
+    assert.equal((await comments(ALICE)).length, 1);
+    assert.equal((await reactions(ALICE)).length, 1);
+  });
+
+  test('le fichier 06 passe deux fois, garde les données et affiche cinq OK', async () => {
+    await sees(ALICE);
+    await comment(ALICE);
+    await react(ALICE);
+    const results = await db.exec(readSql('06_reponses.sql'));
+    assert.deepEqual(results.at(-1).rows.map((row) => row.resultat), Array(5).fill('OK'));
+    assert.equal(results.at(-2).rows.length, 5);
     assert.equal((await comments(ALICE)).length, 1);
     assert.equal((await reactions(ALICE)).length, 1);
   });

@@ -4,6 +4,11 @@ import { supabase } from './supabase';
 // Une discussion porte sur un épisode OU sur un film.
 export type Target = { episodeId: string } | { titleId: string };
 
+// Une réaction peut aussi porter sur un commentaire.
+export type ReactionTarget = Target | { commentId: string };
+
+export type CommentSort = 'popular' | 'recent';
+
 export type Comment = {
   id: string;
   author_id: string;
@@ -12,6 +17,9 @@ export type Comment = {
   is_hidden: boolean;
   created_at: string;
 };
+
+// Un commentaire de premier niveau, avec ses totaux.
+export type RootComment = Comment & { replies: number; reactions: number };
 
 export const REACTIONS = [
   { kind: 'like', emoji: '👍', label: 'J’aime' },
@@ -22,7 +30,14 @@ export const REACTIONS = [
   { kind: 'fire', emoji: '🔥', label: 'Incroyable' },
 ] as const;
 
-export type ReactionKind = (typeof REACTIONS)[number]['kind'];
+// Sur un commentaire, on ajoute le pouce vers le bas.
+export const COMMENT_REACTIONS = [
+  REACTIONS[0],
+  { kind: 'dislike', emoji: '👎', label: 'Je n’aime pas' },
+  ...REACTIONS.slice(1),
+] as const;
+
+export type ReactionKind = (typeof COMMENT_REACTIONS)[number]['kind'];
 export type ReactionCount = { kind: ReactionKind; total: number; mine: boolean };
 
 export const REPORT_REASONS = [
@@ -41,8 +56,10 @@ export const COMMENTS_PER_PAGE = 30;
 
 const rpcParams = (target: Target) =>
   'episodeId' in target ? { p_episode_id: target.episodeId } : { p_title_id: target.titleId };
-const columns = (target: Target) =>
-  'episodeId' in target ? { episode_id: target.episodeId } : { title_id: target.titleId };
+function columns(target: ReactionTarget) {
+  if ('commentId' in target) return { comment_id: target.commentId };
+  return 'episodeId' in target ? { episode_id: target.episodeId } : { title_id: target.titleId };
+}
 
 function toError(error: PostgrestError, fallback: string) {
   // P0001 = message écrit par notre base, par exemple la limite anti-spam.
@@ -68,6 +85,18 @@ export async function fetchReactions(target: Target): Promise<ReactionCount[]> {
 
 const COMMENT_COLUMNS = 'id, author_id, body, is_hidden, created_at';
 
+// Les réactions de plusieurs commentaires en une seule demande.
+export async function fetchCommentReactions(ids: string[]): Promise<Map<string, ReactionCount[]>> {
+  const found = new Map<string, ReactionCount[]>();
+  if (ids.length === 0) return found;
+  const { data, error } = await supabase.rpc('comment_reaction_counts', { p_comment_ids: ids });
+  if (error) throw new Error('Impossible de charger les réactions.');
+  for (const { comment_id, ...count } of data as (ReactionCount & { comment_id: string })[]) {
+    found.set(comment_id, [...(found.get(comment_id) ?? []), count]);
+  }
+  return found;
+}
+
 async function withUsernames(rows: Omit<Comment, 'username'>[]): Promise<Comment[]> {
   if (rows.length === 0) return [];
   const ids = [...new Set(rows.map((row) => row.author_id))];
@@ -76,22 +105,31 @@ async function withUsernames(rows: Omit<Comment, 'username'>[]): Promise<Comment
   return rows.map((row) => ({ ...row, username: names.get(row.author_id) ?? 'inconnu' }));
 }
 
-// Du plus récent au plus ancien. "before" sert à charger la suite.
-export async function fetchComments(target: Target, before?: string): Promise<Comment[]> {
-  const [[column, id]] = Object.entries(columns(target));
-  let query = supabase.from('comments').select(COMMENT_COLUMNS).eq(column, id);
-  if (before) query = query.lt('created_at', before);
-  const { data, error } = await query.order('created_at', { ascending: false }).limit(COMMENTS_PER_PAGE);
+// Les commentaires de premier niveau, triés par la base. "offset" = combien on en a déjà.
+export async function fetchComments(target: Target, sort: CommentSort, offset: number): Promise<RootComment[]> {
+  const { data, error } = await supabase.rpc('list_comments', { ...rpcParams(target), p_sort: sort, p_offset: offset });
   if (error) throw new Error('Impossible de charger les commentaires.');
+  return (data as RootComment[]).map((row) => ({ ...row, username: row.username ?? 'inconnu' }));
+}
+
+// Les réponses, de la plus ancienne à la plus récente. "after" sert à charger la suite.
+export async function fetchReplies(parentId: string, after?: string): Promise<Comment[]> {
+  let query = supabase.from('comments').select(COMMENT_COLUMNS).eq('parent_id', parentId);
+  if (after) query = query.gt('created_at', after);
+  const { data, error } = await query.order('created_at').limit(COMMENTS_PER_PAGE);
+  if (error) throw new Error('Impossible de charger les réponses.');
   return withUsernames(data);
 }
 
 // ---------- Écriture ----------
 
-export async function postComment(userId: string, target: Target, body: string): Promise<Comment> {
+// parentId : le commentaire auquel on répond, ou null.
+export async function postComment(
+  userId: string, target: Target, body: string, parentId: string | null,
+): Promise<Comment> {
   const { data, error } = await supabase
     .from('comments')
-    .insert({ author_id: userId, body, ...columns(target) })
+    .insert({ author_id: userId, body, parent_id: parentId, ...columns(target) })
     .select(COMMENT_COLUMNS)
     .single();
   if (error) throw toError(error, 'Votre commentaire n’a pas été envoyé. Réessayez.');
@@ -104,7 +142,9 @@ export async function deleteComment(id: string) {
 }
 
 // Une seule réaction par personne : "current" est la réaction actuelle.
-export async function setReaction(userId: string, target: Target, current: ReactionKind | null, next: ReactionKind | null) {
+export async function setReaction(
+  userId: string, target: ReactionTarget, current: ReactionKind | null, next: ReactionKind | null,
+) {
   const table = supabase.from('reactions');
   const mine = { user_id: userId, ...columns(target) };
   const { error } = !next

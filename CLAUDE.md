@@ -44,7 +44,8 @@ Application mobile Expo / React Native, avec Supabase (région Francfort) et Rev
   - `03_catalogue_serveur.sql` (appliqué le 23/12/2026)
   - `04_episodes.sql` (appliqué le 23/12/2026, les quatre contrôles affichent OK)
   - `05_commentaires.sql` (appliqué, confirmé le 24/12/2026, les six contrôles affichent OK)
-- Prochain fichier à créer : `06_...sql`.
+  - `06_reponses.sql` : écrit et testé, pas encore confirmé comme appliqué dans Supabase. Une fois appliqué, ne plus relancer le 05.
+- Prochain fichier à créer : `07_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
 
 ### Catalogue TMDB
@@ -60,6 +61,7 @@ Application mobile Expo / React Native, avec Supabase (région Francfort) et Rev
 - Les commentaires sont verrouillés tant que l'épisode n'est pas marqué comme vu : l'app affiche leur nombre et un faux texte flouté. Le serveur n'envoie pas les vrais textes avant.
 - Pas de case « contient un spoil » : on signale, avec un motif à choisir (spoil d'un autre épisode, harcèlement, haine, spam, contenu illégal, autre avec précision).
 - Un commentaire est visible par tous ceux qui ont vu l'épisode, même si le profil de l'auteur est privé.
+- Réponses : un seul niveau. Supprimer ou masquer un commentaire emporte ses réponses. Tri « Populaires » (réactions + réponses) ou « Récents », fait par la base.
 - Limites dans la base : 5 commentaires par minute, 60 par heure, 30 réactions par minute.
 
 ## Vérification
