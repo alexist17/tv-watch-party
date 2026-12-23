@@ -38,6 +38,10 @@ Application mobile Expo / React Native, avec Supabase (région Francfort) et Rev
 
 - Le schéma évolue par fichiers SQL numérotés dans `supabase/migrations`.
 - Ne jamais modifier un fichier déjà appliqué : en créer un nouveau.
+- Fichiers déjà appliqués dans Supabase, à ne jamais modifier :
+  - `01_schema_fondations.sql`
+  - `02_corrections_fondations.sql` (appliqué le 23/12/2026, les trois contrôles affichent OK)
+- Prochain fichier à créer : `03_...sql`.
 
 ## Vérification
 
