@@ -1,0 +1,44 @@
+# TV Watch Party
+
+@AGENTS.md
+
+## Le projet
+
+Application mobile Expo / React Native, avec Supabase (région Francfort) et RevenueCat plus tard.
+
+- Suivi de films et séries
+- Réseau social
+- Quiz quotidiens et défis entre amis
+- Abonnements : Free / Plus (0,99 €) / Premium (1,99 €)
+
+## État annoncé au départ
+
+- Authentification
+- 5 onglets : Accueil, Découvrir, Jouer, Communauté, Profil
+- Connexion quotidienne avec série et XP
+- Schéma SQL installé, avec sécurité par ligne (RLS) sur toutes les tables
+- Code sur GitHub (dépôt privé)
+
+## Règles à respecter dans tout le projet
+
+### Sécurité maximale
+
+- Aucune clé secrète dans le code ni dans Git.
+- RLS activée sur chaque table.
+- Calculs sensibles (XP, scores, droits d'abonnement) uniquement côté serveur.
+
+### Façon de travailler
+
+- L'utilisateur est débutant : expliquer en français simple, une étape à la fois.
+- Demander avant toute action risquée.
+- Faire un commit Git après chaque étape terminée.
+- Ne jamais faire de `git add` sur le fichier `.env`.
+
+### Base de données
+
+- Le schéma évolue par fichiers SQL numérotés dans `supabase/migrations`.
+- Ne jamais modifier un fichier déjà appliqué : en créer un nouveau.
+
+## Vérification
+
+- Contrôle TypeScript : `npx tsc --noEmit`
