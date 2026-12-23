@@ -11,13 +11,40 @@ Application mobile Expo / React Native, avec Supabase (région Francfort) et Rev
 - Quiz quotidiens et défis entre amis
 - Abonnements : Free / Plus (0,99 €) / Premium (1,99 €)
 
-## État annoncé au départ
+## État actuel (24/12/2026)
 
-- Authentification
-- 5 onglets : Accueil, Découvrir, Jouer, Communauté, Profil
-- Connexion quotidienne avec série et XP
-- Schéma SQL installé, avec sécurité par ligne (RLS) sur toutes les tables
+En place :
+
+- Authentification, 5 onglets, connexion quotidienne avec série et XP
+- Accueil : section « Reprendre » avec le prochain épisode
+- Découvrir : catalogue TMDB, recherche, filtres, historique de recherche
+- Fiches films et séries, saisons, épisodes, notes, progression en pourcentage
+- Discussions par film et par épisode : commentaires, réponses, réactions, tri, signalement, blocage
+- Base : fichiers SQL 01 à 06 appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
+- Fonction serveur `catalog` déployée, avec « Verify JWT » activé
 - Code sur GitHub (dépôt privé)
+
+## Reste à faire
+
+Prochaines étapes proposées (montrer le plan avant de coder) :
+
+1. Profils et amis : pseudo, bio, page de profil, recherche de personnes, suivre
+2. Fil d'activité dans Communauté
+3. XP et badges, calculés côté serveur
+4. Quiz quotidiens et défis entre amis
+5. Abonnements avec RevenueCat
+
+Obligatoire avant le lancement public :
+
+- Accord commercial écrit de TMDB (sales@themoviedb.org)
+- Limite du nombre de recherches par utilisateur
+- Mot de passe oublié
+- Suppression de compte
+- Politique de confidentialité
+
+En pause :
+
+- GIF dans les commentaires : mis de côté par l'utilisateur le 24/12/2026. KLIPY interdit de passer par notre serveur sans accord écrit. Ne pas commencer sans nouvelle demande.
 
 ## Règles à respecter dans tout le projet
 
@@ -38,22 +65,20 @@ Application mobile Expo / React Native, avec Supabase (région Francfort) et Rev
 
 - Le schéma évolue par fichiers SQL numérotés dans `supabase/migrations`.
 - Ne jamais modifier un fichier déjà appliqué : en créer un nouveau.
-- Fichiers déjà appliqués dans Supabase, à ne jamais modifier :
+- Fichiers déjà appliqués dans Supabase, tous les contrôles affichent OK. À ne jamais modifier :
   - `01_schema_fondations.sql`
-  - `02_corrections_fondations.sql` (appliqué le 23/12/2026, les trois contrôles affichent OK)
-  - `03_catalogue_serveur.sql` (appliqué le 23/12/2026)
-  - `04_episodes.sql` (appliqué le 23/12/2026, les quatre contrôles affichent OK)
-  - `05_commentaires.sql` (appliqué, confirmé le 24/12/2026, les six contrôles affichent OK)
-  - `06_reponses.sql` (appliqué le 24/12/2026, testé sur téléphone). Ne plus relancer le 05 : il remettrait ses anciennes règles.
+  - `02_corrections_fondations.sql`
+  - `03_catalogue_serveur.sql`
+  - `04_episodes.sql`
+  - `05_commentaires.sql` (ne plus le relancer : il remettrait ses anciennes règles, remplacées par le 06)
+  - `06_reponses.sql`
 - Prochain fichier à créer : `07_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
 
 ### Catalogue TMDB
 
-- Fonction serveur `supabase/functions/catalog`, déployée dans Supabase. Après une modification, il faut la redéployer.
+- Fonction serveur `supabase/functions/catalog`, déployée dans Supabase avec « Verify JWT » activé (à laisser activé). Après une modification, l'utilisateur doit la redéployer.
 - Le jeton TMDB est dans les secrets Supabase (`TMDB_READ_TOKEN`), jamais dans l'app, `.env` ou Git.
-- Usage commercial de TMDB : accord écrit nécessaire avant le lancement (sales@themoviedb.org).
-- À faire avant le lancement : limiter le nombre de recherches par utilisateur.
 
 ### Épisodes et commentaires (choix validés)
 
@@ -68,10 +93,6 @@ Application mobile Expo / React Native, avec Supabase (région Francfort) et Rev
 
 - Filtres : type, tri (Populaires, Nouveautés, Mieux notés, Bientôt) et genre. Les clés sont écrites à deux endroits, à garder identiques : `lib/discoverFilters.ts` et `supabase/functions/catalog`.
 - Historique de recherche : gardé sur le téléphone seulement, 10 recherches au maximum, séparé par compte.
-
-### En pause
-
-- GIF dans les commentaires : mis de côté par l'utilisateur le 24/12/2026. KLIPY interdit de passer par notre serveur sans accord écrit. Ne pas commencer sans nouvelle demande.
 
 ## Vérification
 
