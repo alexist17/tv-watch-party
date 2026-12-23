@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +22,7 @@ async function loadStats(episode: Episode) {
 
 export default function EpisodeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const { session } = useAuth();
   const userId = session?.user.id;
 
@@ -79,6 +80,11 @@ export default function EpisodeScreen() {
     ]);
   }
 
+  // Revient à la fiche de la série si elle est déjà ouverte, sinon l'ouvre à la place de l'épisode.
+  function openSeries(titleId: string) {
+    router.dismissTo({ pathname: '/title/[id]', params: { id: titleId } });
+  }
+
   const still = episode && stillUrl(episode.still_path);
 
   return (
@@ -94,9 +100,12 @@ export default function EpisodeScreen() {
             ? { kind: 'episode', id, seen: !!stats?.watched, busy, onSeen: () => save(null) }
             : null}>
           {still ? <Image source={still} style={s.still} contentFit="cover" transition={200} accessible={false} /> : null}
-          <Text style={s.info}>
-            {episode.series} · Saison {episode.season_number}, épisode {episode.episode_number}
-          </Text>
+          <Pressable style={({ pressed }) => [s.series, pressed && s.disabled]} accessibilityRole="link"
+            accessibilityHint="Ouvre la fiche de la série" onPress={() => openSeries(episode.title_id)}>
+            <Text style={s.seriesText}>{episode.series}</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.accent} />
+          </Pressable>
+          <Text style={s.info}>Saison {episode.season_number}, épisode {episode.episode_number}</Text>
           <Text style={s.title}>{episode.name}</Text>
           <Text style={s.info}>
             {[
@@ -146,6 +155,8 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   loading: { flex: 1 },
   still: { width: '100%', aspectRatio: 16 / 9, borderRadius: 16, marginBottom: 16, backgroundColor: colors.card },
+  series: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, minHeight: 44 },
+  seriesText: { flexShrink: 1, color: colors.accent, fontSize: 16, fontWeight: '700' },
   title: { color: colors.text, fontSize: 24, fontWeight: '800', marginVertical: 6 },
   info: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   text: { color: colors.muted, fontSize: 15, lineHeight: 22 },
