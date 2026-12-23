@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../lib/auth';
 import { colors } from '../../../lib/theme';
+import { TmdbAttribution } from '../../../lib/TmdbAttribution';
 
 export default function Profile() {
   const { session } = useAuth();
@@ -25,6 +26,10 @@ export default function Profile() {
       <Pressable style={s.button} onPress={() => supabase.auth.signOut()}>
         <Text style={s.buttonText}>Se déconnecter</Text>
       </Pressable>
+      <View style={s.credits}>
+        <Text style={s.text}>À propos</Text>
+        <TmdbAttribution />
+      </View>
     </SafeAreaView>
   );
 }
@@ -36,5 +41,6 @@ const s = StyleSheet.create({
   name: { color: colors.text, fontSize: 20, fontWeight: '800', marginBottom: 4 },
   text: { color: colors.muted, fontSize: 15 },
   button: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, alignItems: 'center' },
+  credits: { marginTop: 'auto' },
   buttonText: { color: colors.text, fontWeight: '700' },
 });
