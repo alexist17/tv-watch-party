@@ -90,6 +90,26 @@ export async function fetchSeriesStats(titleId: string): Promise<SeriesStats> {
   return data as SeriesStats;
 }
 
+// Mes épisodes vus, comptés par saison. La RLS ne renvoie que mes propres lignes.
+export async function fetchWatchedBySeason(titleId: string): Promise<Map<number, number>> {
+  const PAGE = 1000; // Supabase renvoie au maximum 1000 lignes à la fois
+  const counts = new Map<number, number>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from('episode_entries')
+      .select('episode_id, episodes!inner(season_number)')
+      .eq('episodes.title_id', titleId)
+      .order('episode_id')
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error('Impossible de charger votre progression.');
+    const rows = data as unknown as { episodes: { season_number: number } }[];
+    for (const { episodes } of rows) {
+      counts.set(episodes.season_number, (counts.get(episodes.season_number) ?? 0) + 1);
+    }
+    if (rows.length < PAGE) return counts;
+  }
+}
+
 // ---------- Mon suivi (table "episode_entries", protégée par la RLS) ----------
 
 // Une note vide (null) = épisode vu, mais pas noté.

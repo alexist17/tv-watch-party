@@ -42,7 +42,7 @@ Application mobile Expo / React Native, avec Supabase (région Francfort) et Rev
   - `01_schema_fondations.sql`
   - `02_corrections_fondations.sql` (appliqué le 23/12/2026, les trois contrôles affichent OK)
   - `03_catalogue_serveur.sql` (appliqué le 23/12/2026)
-- `04_episodes.sql` : écrit, pas encore confirmé comme appliqué dans Supabase.
+  - `04_episodes.sql` (appliqué le 23/12/2026, les quatre contrôles affichent OK)
 - Prochain fichier à créer : `05_...sql` (commentaires).
 
 ### Catalogue TMDB
