@@ -44,7 +44,7 @@ Application mobile Expo / React Native, avec Supabase (région Francfort) et Rev
   - `03_catalogue_serveur.sql` (appliqué le 23/12/2026)
   - `04_episodes.sql` (appliqué le 23/12/2026, les quatre contrôles affichent OK)
   - `05_commentaires.sql` (appliqué, confirmé le 24/12/2026, les six contrôles affichent OK)
-  - `06_reponses.sql` : écrit et testé, pas encore confirmé comme appliqué dans Supabase. Une fois appliqué, ne plus relancer le 05.
+  - `06_reponses.sql` (appliqué le 24/12/2026, testé sur téléphone). Ne plus relancer le 05 : il remettrait ses anciennes règles.
 - Prochain fichier à créer : `07_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
 
