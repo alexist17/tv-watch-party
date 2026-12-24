@@ -112,6 +112,13 @@ En pause :
 - Les questions sont dans `supabase/content`, pas dans les migrations. Statuts : brouillon, validée, retirée.
 - D'autres formats de jeu et d'autres langues viendront : colonnes `game_type`, `format`, `locale` et `theme_id` déjà prévues. La table `themes` est vide pour l'instant.
 
+### Ligues (module « arena »)
+
+- Cahier des charges complet : `docs/ARENA_SPEC.md`. Le lire avant tout travail sur les ligues, les défis ou les mini-jeux.
+- Catalogue de thèmes : `catalogue-themes.csv`. Ne charger aucun thème sans demande de l'utilisateur.
+- État : plan de la phase 1 à valider. Ne rien coder avant l'accord de l'utilisateur.
+- Le jour du défi suit l'heure UTC : à rendre dépendant du fuseau du joueur avant d'ouvrir aux États-Unis.
+
 ## Vérification
 
 - Contrôle TypeScript : `npx tsc --noEmit`
