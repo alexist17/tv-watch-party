@@ -15,13 +15,17 @@
 //       sort       : popular, new, top, upcoming
 //       type       : all, movie, tv, anime, documentary
 //       genre      : une clé de la liste GENRES, ou null
-//       year       : une année, ou null
+//       period     : une clé de la liste PERIODS, ou null
+//       year       : une année, ou null (ancien filtre : à retirer quand plus aucune app ne l'envoie)
 //       min_rating : note TMDB minimale, de 1 à 9, ou null
 //       language   : une langue de la liste LANGUAGES, ou null
 //   { "action": "seasons", "title_id": "..." }                      liste des saisons
 //   { "action": "episodes", "title_id": "...", "season_number": 1 }  épisodes d'une saison
 //   { "action": "cast", "title_id": "..." }                         acteurs principaux d'un titre
 //   { "action": "person", "person_id": "..." }                      un acteur et sa filmographie
+//
+// Chaque personne a un nombre limité de demandes, et l'app entière aussi
+// (fichier SQL 09g). Si le compteur ne répond pas, la demande est refusée.
 //
 // Secret à créer dans Supabase : TMDB_READ_TOKEN
 // (sur TMDB : "Jeton d'accès en lecture à l'API"). Ne jamais l'écrire ici.
@@ -64,6 +68,18 @@ const TYPES = ['all', 'movie', 'tv', 'anime', 'documentary'] as const;
 const ROWS = ['movie', 'tv', 'anime', 'documentary'] as const; // les rangées de Découvrir
 const LANGUAGES = ['fr', 'en', 'es', 'it', 'de', 'pt', 'ja', 'ko', 'zh', 'hi', 'tr', 'ar'] as const;
 const FIRST_YEAR = 1880;
+
+// Les tranches du filtre « Année » : première et dernière sortie acceptées.
+// L'app envoie seulement la clé, jamais de date.
+const PERIODS = {
+  this_year: () => [`${dayFromNow(0).slice(0, 4)}-01-01`, `${dayFromNow(0).slice(0, 4)}-12-31`],
+  since_2020: () => ['2020-01-01', dayFromNow(0)],
+  '2010s': () => ['2010-01-01', '2019-12-31'],
+  '2000s': () => ['2000-01-01', '2009-12-31'],
+  '1990s': () => ['1990-01-01', '1999-12-31'],
+  '1980s': () => ['1980-01-01', '1989-12-31'],
+  before_1980: () => [`${FIRST_YEAR}-01-01`, '1979-12-31'],
+} satisfies Record<string, () => [string, string]>;
 
 const RANKING = 10; // "Populaire cette semaine"
 const CACHE_KEY = 'home:1'; // changer le numéro si la forme de la réponse change
@@ -116,6 +132,7 @@ type TmdbPerson = { id: number; name?: string; profile_path?: string | null; adu
 type Filters = {
   type: (typeof TYPES)[number];
   genre: keyof typeof GENRES | null;
+  period: keyof typeof PERIODS | null;
   year: number | null;
   minRating: number | null;
   language: (typeof LANGUAGES)[number] | null;
@@ -145,13 +162,14 @@ function isIntegerBetween(value: unknown, min: number, max: number): value is nu
 
 // Les filtres : chaque valeur doit être dans une liste ou entre deux bornes.
 function readFilters(body: Record<string, unknown>): Filters | null {
-  const { type = 'all', genre = null, year = null, min_rating: minRating = null, language = null } = body;
+  const { type = 'all', genre = null, period = null, year = null, min_rating: minRating = null, language = null } = body;
   if (!TYPES.includes(type as Filters['type'])) return null;
   if (genre !== null && (typeof genre !== 'string' || !Object.hasOwn(GENRES, genre))) return null;
+  if (period !== null && (typeof period !== 'string' || !Object.hasOwn(PERIODS, period))) return null;
   if (year !== null && !isIntegerBetween(year, FIRST_YEAR, new Date().getUTCFullYear() + 10)) return null;
   if (minRating !== null && !isIntegerBetween(minRating, 1, 9)) return null;
   if (language !== null && !LANGUAGES.includes(language as (typeof LANGUAGES)[number])) return null;
-  return { type, genre, year, minRating, language } as Filters;
+  return { type, genre, period, year, minRating, language } as Filters;
 }
 
 // Contrôle ce que l'app envoie. Renvoie null si la demande est incorrecte.
@@ -227,6 +245,7 @@ function toRow(item: TmdbItem) {
     overview: item.overview || null,
     poster_path: item.poster_path || null,
     release_date: item.release_date || item.first_air_date || null,
+    genre_ids: item.genre_ids ?? null, // pour le futur badge « Explorateur »
     updated_at: new Date().toISOString(),
   };
 }
@@ -234,6 +253,34 @@ function toRow(item: TmdbItem) {
 // Quand TMDB ne précise pas si c'est un film ou une série, on l'ajoute.
 function withKind(found: TmdbPage, kind: 'movie' | 'tv'): TmdbPage {
   return { ...found, results: (found.results ?? []).map((item) => ({ ...item, media_type: kind })) };
+}
+
+// ---------- Les limites ----------
+// Le nombre d'appels à TMDB pour cette demande, au maximum.
+function tmdbCalls(request: CatalogRequest) {
+  if (request.action === 'home') return 7;
+  if (request.action === 'search') return isFiltered(request) ? SEARCH_PAGES : 1;
+  if (request.action === 'row') return request.type === 'movie' || request.type === 'tv' ? 1 : 2;
+  if (request.action === 'discover') return listQuestions(request).length;
+  return 1;
+}
+
+// À appeler avant TMDB. Renvoie null si la demande est acceptée, sinon le refus.
+// L'identité vient de la connexion vérifiée, jamais de ce que l'app envoie.
+async function refusal(request: CatalogRequest, userId: string, db: SupabaseClient) {
+  const calls = tmdbCalls(request);
+  const isSearch = request.action === 'search';
+  const { data, error } = await db.rpc('catalog_allow', {
+    p_user: userId,
+    p_kind: isSearch ? 'search' : 'browse',
+    p_cost: isSearch ? calls : 1, // une recherche filtrée compte pour 3
+    p_calls: calls,
+  });
+  if (data === 'ok') return null;
+  if (data === 'user') return fail(429, 'Tu vas un peu vite. Réessaie dans un instant.');
+  if (data === 'app') return fail(429, 'Il y a beaucoup de monde en ce moment. Réessaie dans un instant.');
+  console.error('Compteur en panne :', error?.code ?? data);
+  return fail(503, UNAVAILABLE);
 }
 
 // ---------- Tendances de la semaine ----------
@@ -245,7 +292,11 @@ async function trending(kind: 'all' | 'movie' | 'tv', page: number, token: strin
 // ---------- Recherche ----------
 // TMDB ne sait pas filtrer une recherche, sauf par année pour les films ou les
 // séries. On filtre donc nous-mêmes les résultats reçus.
-function matches(item: TmdbItem, { type, genre, year, minRating, language }: Filters) {
+function isFiltered({ type, genre, period, year, minRating, language }: Filters) {
+  return type !== 'all' || Boolean(genre || period || year || minRating || language);
+}
+
+function matches(item: TmdbItem, { type, genre, period, year, minRating, language }: Filters) {
   const kind = item.media_type;
   if (kind !== 'movie' && kind !== 'tv') return false;
   if (type === 'movie' || type === 'tv') {
@@ -255,13 +306,18 @@ function matches(item: TmdbItem, { type, genre, year, minRating, language }: Fil
     const ids: readonly number[] = GENRES[genre][kind];
     if (!item.genre_ids?.some((id) => ids.includes(id))) return false;
   }
-  if (year && !(item.release_date || item.first_air_date || '').startsWith(String(year))) return false;
+  const date = item.release_date || item.first_air_date || '';
+  if (year && !date.startsWith(String(year))) return false;
+  if (period) {
+    const [from, to] = PERIODS[period]();
+    if (date < from || date > to) return false; // un titre sans date est refusé
+  }
   if (minRating && (item.vote_average ?? 0) < minRating) return false;
   return !language || item.original_language === language;
 }
 
 async function searchTitles(request: SearchRequest, token: string): Promise<TmdbPage> {
-  const { type, genre, year, minRating, language, query, page } = request;
+  const { type, year, query, page } = request;
   const kind = type === 'movie' || type === 'tv' ? type : null;
   const ask = async (tmdbPage: number) => {
     const params: Record<string, string> = { page: String(tmdbPage), query, include_adult: 'false' };
@@ -269,7 +325,7 @@ async function searchTitles(request: SearchRequest, token: string): Promise<Tmdb
     if (year) params[kind === 'movie' ? 'primary_release_year' : 'first_air_date_year'] = String(year);
     return withKind(await askTmdb<TmdbPage>(`/search/${kind}`, token, params), kind);
   };
-  if (type === 'all' && !genre && !year && !minRating && !language) return await ask(page);
+  if (!isFiltered(request)) return await ask(page);
 
   // Le filtre enlève beaucoup de résultats : on lit plusieurs pages d'un coup.
   const first = await ask((page - 1) * SEARCH_PAGES + 1);
@@ -289,15 +345,27 @@ function dayFromNow(days: number) {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-async function discoverTitles(request: DiscoverRequest, token: string): Promise<TmdbPage> {
-  const { sort, type, genre, year, minRating, language, page } = request;
+// Les dates demandées par le tri et par la tranche d'années, réunies : la plus
+// tardie des premières dates, la plus proche des dernières. null = pas de limite.
+function datesOf({ sort, period }: DiscoverRequest): [string, string] | null {
+  const wanted: [string, string][] = [];
+  if (sort === 'new') wanted.push([dayFromNow(-NEW_DAYS), dayFromNow(0)]);
+  if (sort === 'upcoming') wanted.push([dayFromNow(1), dayFromNow(UPCOMING_DAYS)]);
+  if (period) wanted.push(PERIODS[period]());
+  if (wanted.length === 0) return null;
+  // Écrites comme 2026-12-24, les dates se rangent dans l'ordre alphabétique.
+  return [wanted.map(([from]) => from).sort().at(-1)!, wanted.map(([, to]) => to).sort()[0]];
+}
 
+// Les questions à poser à TMDB : il sépare les films et les séries.
+function listQuestions(request: DiscoverRequest) {
+  const { type, genre } = request;
+  const dates = datesOf(request);
+  if (dates && dates[0] > dates[1]) return []; // par exemple « Bientôt » et « Avant 1980 »
   // Un anime = animation + pays d'origine Japon : c'est une approximation.
   const required = type === 'anime' ? GENRE_ANIMATION : type === 'documentary' ? GENRE_DOCUMENTARY : null;
   const kinds = type === 'movie' || type === 'tv' ? [type] : (['movie', 'tv'] as const);
-
-  // TMDB sépare les films et les séries : on pose une question pour chacun.
-  const questions = kinds.flatMap((kind) => {
+  return kinds.flatMap((kind) => {
     const ids: number[] | null = genre && GENRES[genre][kind];
     // Dans "with_genres", "|" veut dire "ou" et "," veut dire "et". On ne peut
     // pas mélanger les deux : s'il faut les deux, on pose une question par genre.
@@ -307,8 +375,12 @@ async function discoverTitles(request: DiscoverRequest, token: string): Promise<
       : [ids.join('|')];
     return filters.map((withGenres) => ({ kind, withGenres }));
   });
+}
 
-  const pages = await Promise.all(questions.map(async ({ kind, withGenres }) => {
+async function discoverTitles(request: DiscoverRequest, token: string): Promise<TmdbPage> {
+  const { sort, type, year, minRating, language, page } = request;
+  const dates = datesOf(request);
+  const pages = await Promise.all(listQuestions(request).map(async ({ kind, withGenres }) => {
     const date = kind === 'movie' ? 'primary_release_date' : 'first_air_date';
     const params: Record<string, string> = {
       page: String(page),
@@ -323,13 +395,7 @@ async function discoverTitles(request: DiscoverRequest, token: string): Promise<
     if (sort === 'top' || minRating) {
       params['vote_count.gte'] = String(sort === 'top' && type !== 'documentary' ? MIN_VOTES : MIN_VOTES_DOCUMENTARY);
     }
-    if (sort === 'new') {
-      params[`${date}.gte`] = dayFromNow(-NEW_DAYS);
-      params[`${date}.lte`] = dayFromNow(0);
-    } else if (sort === 'upcoming') {
-      params[`${date}.gte`] = dayFromNow(1);
-      params[`${date}.lte`] = dayFromNow(UPCOMING_DAYS);
-    }
+    if (dates) [params[`${date}.gte`], params[`${date}.lte`]] = dates;
     return withKind(await askTmdb<TmdbPage>(`/discover/${kind}`, token, params), kind);
   }));
 
@@ -350,7 +416,7 @@ async function discoverTitles(request: DiscoverRequest, token: string): Promise<
 function rowTitles(type: RowRequest['type'], page: number, token: string): Promise<TmdbPage> {
   if (type === 'movie' || type === 'tv') return trending(type, page, token);
   return discoverTitles(
-    { action: 'discover', sort: 'popular', type, genre: null, year: null, minRating: null, language: null, page }, token);
+    { action: 'discover', sort: 'popular', type, genre: null, period: null, year: null, minRating: null, language: null, page }, token);
 }
 
 async function buildHome(token: string, db: SupabaseClient) {
@@ -370,13 +436,16 @@ async function buildHome(token: string, db: SupabaseClient) {
 }
 
 // Les rangées sont les mêmes pour tout le monde : on les garde 6 heures (fichier
-// SQL 09f). Si TMDB est en panne, on renvoie la dernière version connue. Si la
-// table n'existe pas encore, tout marche quand même, sans mémoire.
-async function home(token: string, db: SupabaseClient) {
+// SQL 09f), et elles ne comptent pas dans les limites. Si TMDB est en panne ou si
+// la limite est atteinte, on renvoie la dernière version connue.
+async function home(request: HomeRequest, userId: string, token: string, db: SupabaseClient) {
   const { data: cached, error } = await db
     .from('catalog_cache').select('payload, updated_at').eq('key', CACHE_KEY).maybeSingle();
   if (error) console.error('Cache illisible :', error.code);
   if (cached && Date.now() - Date.parse(cached.updated_at) < CACHE_HOURS * 3_600_000) return Response.json(cached.payload);
+
+  const refused = await refusal(request, userId, db);
+  if (refused) return cached ? Response.json(cached.payload) : refused;
 
   try {
     const payload = await buildHome(token, db);
@@ -542,6 +611,8 @@ export default {
 
     const request = readRequest(await req.json().catch(() => null));
     if (!request) return fail(400, 'Demande incorrecte.');
+    const userId = ctx.userClaims?.id;
+    if (!userId) return fail(401, 'Connexion nécessaire.');
 
     const token = Deno.env.get('TMDB_READ_TOKEN');
     if (!token) {
@@ -552,9 +623,11 @@ export default {
     try {
       // supabaseAdmin a tous les droits : on ne l'utilise que pour le catalogue.
       const db = ctx.supabaseAdmin as unknown as SupabaseClient;
+      if (request.action === 'home') return await home(request, userId, token, db);
+      const refused = await refusal(request, userId, db);
+      if (refused) return refused;
       if (request.action === 'cast' || request.action === 'person') return await listPeople(request, token, db);
       if (request.action === 'seasons' || request.action === 'episodes') return await listSeries(request, token, db);
-      if (request.action === 'home') return await home(token, db);
       const found = request.action === 'discover' ? await discoverTitles(request, token)
         : request.action === 'search' ? await searchTitles(request, token)
         : request.action === 'row' ? await rowTitles(request.type, request.page, token)

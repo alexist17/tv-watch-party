@@ -1,37 +1,24 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
-  genresFor, LANGUAGE_CHOICES, NO_FILTERS, RATING_CHOICES, SORT_CHOICES, TYPE_CHOICES, withType, type DiscoverFilters,
+  genresFor, LANGUAGE_CHOICES, NO_FILTERS, PERIOD_CHOICES, RATING_CHOICES, SORT_CHOICES, TYPE_CHOICES, withType, type DiscoverFilters,
 } from './discoverFilters';
 import { FilterRow } from './FilterRow';
 import { colors } from './theme';
 
 type Props = { filters: DiscoverFilters; searching: boolean; onApply: (filters: DiscoverFilters) => void; onClose: () => void };
 
-const MIN_YEAR = 1900;
-
 // La feuille « Filtres ». Rien ne change dans l'écran avant « Appliquer ».
 export function FilterSheet({ filters, searching, onApply, onClose }: Props) {
   const [draft, setDraft] = useState(filters);
-  const [year, setYear] = useState(filters.year ? String(filters.year) : '');
-  const maxYear = new Date().getFullYear() + 5;
   const genres = genresFor(draft.type);
-
-  function apply() {
-    const number = Number(year);
-    if (year && (number < MIN_YEAR || number > maxYear)) {
-      Alert.alert('Année incorrecte', `Écris une année entre ${MIN_YEAR} et ${maxYear}.`);
-      return;
-    }
-    onApply({ ...draft, year: year ? number : null });
-  }
 
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={s.backdrop}>
+      <View style={s.backdrop}>
         <Pressable style={s.outside} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer les filtres" />
         <View style={s.sheet}>
-          <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={s.content}>
             <Text style={s.title} accessibilityRole="header">Filtres</Text>
             <Text style={s.label}>Type</Text>
             <FilterRow label="Type" choices={TYPE_CHOICES} value={draft.type} onChange={(type) => setDraft(withType(draft, type))} />
@@ -43,11 +30,11 @@ export function FilterSheet({ filters, searching, onApply, onClose }: Props) {
               </>
             ) : null}
             <Text style={s.label}>Année</Text>
-            <TextInput style={s.input} value={year} onChangeText={(text) => setYear(text.replace(/\D/g, ''))}
-              keyboardType="number-pad" maxLength={4} placeholder="Par exemple 2019" placeholderTextColor={colors.muted}
-              accessibilityLabel="Année de sortie" />
-            <Text style={s.label}>Note TMDB minimale</Text>
-            <FilterRow label="Note TMDB minimale" choices={RATING_CHOICES} value={draft.minRating}
+            <FilterRow label="Année" choices={PERIOD_CHOICES} value={draft.period}
+              onChange={(period) => setDraft({ ...draft, period: period === draft.period ? null : period })} />
+            <Text style={[s.label, s.withNote]}>Note minimale</Text>
+            <Text style={s.note}>d’après les spectateurs de TMDB</Text>
+            <FilterRow label="Note minimale, d’après les spectateurs de TMDB" choices={RATING_CHOICES} value={draft.minRating}
               onChange={(minRating) => setDraft({ ...draft, minRating: minRating === draft.minRating ? null : minRating })} />
             <Text style={s.label}>Langue d’origine</Text>
             <FilterRow label="Langue d’origine" choices={LANGUAGE_CHOICES} value={draft.language}
@@ -60,15 +47,15 @@ export function FilterSheet({ filters, searching, onApply, onClose }: Props) {
             )}
           </ScrollView>
           <View style={s.bar}>
-            <Pressable style={s.clear} accessibilityRole="button" onPress={() => { setDraft(NO_FILTERS); setYear(''); }}>
+            <Pressable style={s.clear} accessibilityRole="button" onPress={() => setDraft(NO_FILTERS)}>
               <Text style={s.buttonText}>Tout effacer</Text>
             </Pressable>
-            <Pressable style={s.apply} accessibilityRole="button" onPress={apply}>
+            <Pressable style={s.apply} accessibilityRole="button" onPress={() => onApply(draft)}>
               <Text style={s.buttonText}>Appliquer</Text>
             </Pressable>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
@@ -81,7 +68,8 @@ const s = StyleSheet.create({
   title: { color: colors.text, fontSize: 22, fontWeight: '800' },
   label: { color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 14, marginBottom: 8 },
   info: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  input: { backgroundColor: colors.card, color: colors.text, borderRadius: 14, padding: 12, fontSize: 16, borderWidth: 1, borderColor: colors.border, marginBottom: 8 },
+  withNote: { marginBottom: 0 },
+  note: { color: colors.muted, fontSize: 13, marginBottom: 8 },
   bar: { flexDirection: 'row', gap: 12, padding: 16, paddingBottom: 28, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.card },
   clear: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, alignItems: 'center' },
   apply: { flex: 1, backgroundColor: colors.accent, borderRadius: 14, padding: 14, alignItems: 'center' },

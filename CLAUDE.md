@@ -22,8 +22,8 @@ En place :
 - Discussions par film et par épisode : commentaires, réponses, réactions, tri, signalement, blocage
 - Jouer : quiz du jour, affiché « Défi du jour » (testé sur téléphone par l'utilisateur)
 - Profil : premières stats, « Ma liste » (4 statuts), « Mon historique » ; aperçu sur l'Accueil (testé sur téléphone)
-- Base : fichiers SQL 01 à 09, 09b, 09d et 09e appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
-- Fonction serveur `catalog` déployée, avec « Verify JWT » activé
+- Base : fichiers SQL 01 à 09, 09b, 09d, 09e et 09f appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
+- Fonction serveur `catalog` déployée le 24/12/2026 (fiche acteur + tendances), avec « Verify JWT » activé. Connexions anonymes désactivées
 - Code sur GitHub (dépôt privé)
 
 ## Reste à faire
@@ -38,11 +38,12 @@ Prochaines étapes proposées (montrer le plan avant de coder) :
 
 Obligatoire avant le lancement public :
 
-- Accord commercial écrit de TMDB (sales@themoviedb.org)
-- Limite du nombre de recherches par utilisateur
+- Licence commerciale TMDB (sales@themoviedb.org), avec un accord écrit pour « Pour toi » et pour toute IA future : leurs conditions interdisent d'utiliser leurs données avec une application d'IA
+- Rafraîchir ou effacer les données TMDB de plus de 6 mois (`titles`, `episodes`, `people`). Seul `catalog_cache` se nettoie tout seul (09g). Tâche à coder, SQL à relire
+- Limite du nombre de demandes par utilisateur (09g : écrit, pas encore appliqué)
 - Mot de passe oublié
 - Suppression de compte
-- Politique de confidentialité
+- Politique de confidentialité. Y écrire que TMDB voit l'adresse IP du téléphone, car les affiches se chargent directement depuis ses serveurs
 - Environ 300 questions de quiz validées (30 jours sans répétition, à 10 par jour)
 
 Obligatoire avant le lancement américain :
@@ -84,15 +85,21 @@ En pause :
   - `08_moteur_defis.sql` (confirmé par l'utilisateur). Ne plus le relancer après le 09 : il remettrait l'ancien tirage du quiz.
   - `09_quiz_dix_questions.sql` (confirmé par l'utilisateur, 8 OK)
   - `09b_confidentialite.sql`, `09d_badges.sql`, `09e_limite_badges.sql` (confirmés par l'utilisateur). Si le 09d est relancé, relancer le 09e puis le 09c juste après.
-- `09f_cache_catalogue.sql` : écrit et testé, PAS ENCORE appliqué. `catalog` marche aussi sans lui, mais sans cache.
-- `09c_acteurs.sql` : écrit et testé, PAS ENCORE appliqué. Sans lui, la distribution reste cachée dans l'app. L'ordre réel de lancement est dans `supabase/tests/migrations.mjs`.
+  - `09f_cache_catalogue.sql` (confirmé par l'utilisateur, 3 OK)
+- **L'ordre de lancement et ce qu'il ne faut jamais relancer : `supabase/README_ordre_de_lancement.md`.** À mettre à jour à chaque nouveau fichier ou lancement, avec `supabase/tests/migrations.mjs`.
+- `09c_acteurs.sql` : écrit et testé, PAS ENCORE appliqué (relecture par l'utilisateur en cours). Sans lui, la distribution reste cachée dans l'app.
+- `09g_limite_catalogue.sql` : écrit et testé, PAS ENCORE appliqué. À lancer AVANT de redéployer `catalog` : sans lui, la nouvelle version refuse tout.
+- `09h_paliers.sql` : écrit et testé, PAS ENCORE appliqué. Après le 09c et le 09g. Ensuite, ne plus relancer 09c, 09d, 09e.
+- `09i` : réservé aux parcours, pas encore écrit.
 - `10_frise.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09, quand ses écrans seront prêts dans l'app.
 - Prochain fichier à créer ensuite : `11_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
 
 ### Catalogue TMDB
 
-- Fonction serveur `supabase/functions/catalog`, déployée dans Supabase avec « Verify JWT » activé (à laisser activé). Après une modification, l'utilisateur la relit et la redéploie lui-même (`npx supabase functions deploy catalog --remote=<projet> --use-api`, jamais avec `--no-verify-jwt`).
+- Fonction serveur `supabase/functions/catalog`, déployée dans Supabase avec « Verify JWT » activé (à laisser activé). Après une modification, l'utilisateur la relit et la redéploie lui-même (`npx supabase functions deploy catalog --remote=<projet> --use-api`, jamais avec `--no-verify-jwt`). Grouper les changements : un seul redéploiement pour les tranches d'années, la limite, les genres et « Pour toi ».
+- Limites (09g) : table `catalog_limits`, réglable à la main. Si le compteur est en panne, `catalog` refuse. Les rangées en cache ne comptent pas.
+- Ancien paramètre `year` de `catalog` : à retirer au redéploiement qui suivra celui de « Pour toi ».
 - Le jeton TMDB est dans les secrets Supabase (`TMDB_READ_TOKEN`), jamais dans l'app, `.env` ou Git.
 
 ### Épisodes et commentaires (choix validés)
@@ -107,7 +114,7 @@ En pause :
 ### Découvrir (choix validés)
 
 - Écran : recherche + bouton « Filtres » (feuille), rangée « Populaire cette semaine » (10 titres, médailles), puis rangées Films, Séries, Animés, Documentaires. Un type choisi = grille. Un filtre actif cache le classement (TMDB ne filtre pas ses tendances).
-- Filtres : type, tri, genre, année, note TMDB minimale, langue. Les clés sont écrites à deux endroits, à garder identiques : `lib/discoverFilters.ts` et `supabase/functions/catalog`.
+- Filtres : type, tri, genre, année (sept tranches, dates décidées par le serveur), note minimale (« d'après les spectateurs de TMDB »), langue. Les clés sont écrites à deux endroits, à garder identiques : `lib/discoverFilters.ts` et `supabase/functions/catalog`.
 - Animés (animation + pays d'origine Japon) et documentaires (genre TMDB) : des approximations.
 - Recherche filtrée : TMDB ne sait pas le faire, `catalog` trie 3 pages à la fois. Le tri ne s'applique pas à une recherche.
 - Pas d'aperçu des tendances sur l'Accueil pour l'instant. Gratuit, sans pub.
@@ -133,7 +140,17 @@ En pause :
 
 ### Ordre validé
 
-Écran Succès (codé : `src/app/badges.tsx`), refonte de Découvrir avec les tendances (codée, `catalog` à redéployer par l'utilisateur après relecture), fiche acteur et 09c (codés et testés, à activer ensuite), 10 La Frise, 11 images et Image floue, 12 ligues, 13 saisons, 14 classements.
+Coupe pour la bêta, validée le 24/12/2026 :
+
+1. `catalog` (déployée), puis 09c.
+2. Limite par utilisateur (09g), « Pour toi » et enregistrement des genres : un seul redéploiement de `catalog`.
+3. Badges à paliers avec Classique et Fidèle (09h).
+4. Parcours (09i) : Marvel seul (films du MCU). DC (univers partagé depuis 2013) et Disney (classiques d'animation, sans Pixar) quand l'utilisateur aura validé Marvel. Claude ne valide jamais une liste.
+5. Mot de passe oublié et suppression de compte.
+
+Les ligues doivent être dans la bêta, pour les proches : place et version à valider, ne pas les coder avant. La Frise (10) passe après, puis 11 images et Image floue, 12 ligues, 13 saisons, 14 classements.
+
+« Pour toi » : rangée dans Découvrir, gratuite, sans IA (ne jamais écrire « IA » dans l'app). Recommandations TMDB à partir des titres les mieux notés, avec « parce que tu as aimé X ».
 
 ### Fiche acteur et tendances (codées)
 
@@ -141,7 +158,10 @@ En pause :
 - « Populaire cette semaine », dans Découvrir, avec « d'après l'intérêt des utilisateurs de TMDB ». Jamais « les plus regardés ». Médailles 1-2-3 avec numéro visible et texte alternatif, puis numéros jusqu'à 10, cache serveur, aucune pub. La doc TMDB propose jour ou semaine, sans filtre par pays, et ne dit pas si c'est mondial : ne pas l'affirmer.
 - Plus tard : « Hype ou déception » (ne pas le dire unique), heures/genres/calendrier, « Ce soir, j'ai 45 minutes », carte de spectateur, collections Oscars et Palme d'or (listes validées à la main), prédictions puis chat.
 
-### Badges (choix validés, fichier 09d)
+### Badges (choix validés, fichiers 09d puis 09h)
+
+- Paliers (09h) : `badge_tiers`. Un badge choisit une règle dans une liste fermée, calculée dans `badge_counts`. Jamais de SQL dans une table. L'écran ne montre que les paliers gagnés et le prochain.
+- Explorateur : un genre compte à partir de 2 films. Badge caché tant que les anciens titres n'ont pas leurs genres (`titles.genre_ids`). Prophète attend « Hype ou déception ».
 
 - Donnés uniquement par la base (déclencheurs), jamais par l'app. Un badge gagné reste acquis. Aucun XP, aucune notification de culpabilité.
 - Les actions groupées (« Tout ajouter à ma wishlist », « Marquer comme vus ») ne comptent ni pour les badges ni pour l'XP : la fonction du 09c doit remplir `watch_entries.bulk_status` avec le statut donné.

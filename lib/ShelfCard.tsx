@@ -1,14 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Title } from './catalog';
+import { INK, Medal, MEDAL_COUNT } from './Medal';
 import { colors } from './theme';
 import { TitleCard } from './TitleCard';
 import type { WatchlistButton } from './useWatchlistButton';
-
-// Or, argent, bronze. Le chiffre est toujours écrit, en foncé sur clair avec un
-// bord foncé : lisible sur un thème sombre comme sur un thème clair.
-const MEDALS = ['#f5c542', '#cfd6e0', '#dd9a66'];
-const INK = '#14152a';
 
 type Props = { title: Title; rank?: number; watchlist: WatchlistButton | null; onPress: () => void };
 
@@ -19,16 +15,19 @@ export function ShelfCard({ title, rank, watchlist, onPress }: Props) {
     <View>
       <TitleCard title={title} size="w185" label={rank ? `n° ${rank} des tendances, ${title.title}` : undefined} onPress={onPress} />
       {rank ? (
-        <View style={[s.rank, rank <= MEDALS.length && [s.medal, { backgroundColor: MEDALS[rank - 1] }]]}
-          pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text style={[s.number, rank <= MEDALS.length && s.medalNumber]} allowFontScaling={false}>{rank}</Text>
+        <View style={s.rank} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {rank <= MEDAL_COUNT ? <Medal rank={rank} /> : (
+            <View style={s.place}><Text style={s.number} allowFontScaling={false}>{rank}</Text></View>
+          )}
         </View>
       ) : null}
       {watchlist ? (
-        <Pressable style={[s.add, mine && s.added]} hitSlop={8} disabled={mine} onPress={() => watchlist.add(title.id)}
+        <Pressable style={s.touch} disabled={mine} onPress={() => watchlist.add(title.id)}
           accessibilityRole="button" accessibilityState={{ disabled: mine }}
           accessibilityLabel={mine ? `${title.title} est dans ta liste` : `Ajouter ${title.title} à ma watchlist`}>
-          <Ionicons name={mine ? 'checkmark' : 'add'} size={20} color={colors.text} />
+          <View style={[s.add, mine && s.added]}>
+            <Ionicons name={mine ? 'checkmark' : 'add'} size={18} color={colors.text} />
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -36,10 +35,11 @@ export function ShelfCard({ title, rank, watchlist, onPress }: Props) {
 }
 
 const s = StyleSheet.create({
-  rank: { position: 'absolute', top: 6, left: 6, minWidth: 28, height: 28, borderRadius: 8, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: INK, borderWidth: 1, borderColor: '#ffffff' },
+  rank: { position: 'absolute', top: 5, left: 5 },
+  place: { minWidth: 28, height: 28, borderRadius: 8, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: INK, borderWidth: 1, borderColor: '#ffffff' },
   number: { color: '#ffffff', fontSize: 15, fontWeight: '800' },
-  medal: { width: 36, height: 36, borderRadius: 18, paddingHorizontal: 0, borderWidth: 2, borderColor: INK },
-  medalNumber: { color: INK, fontSize: 18 },
-  add: { position: 'absolute', top: 6, right: 6, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: INK, borderWidth: 1, borderColor: '#ffffff' },
+  // Le doigt a une zone de 44 points, plus grande que le rond visible.
+  touch: { position: 'absolute', top: 0, right: 0, width: 44, height: 44, alignItems: 'flex-end', padding: 6 },
+  add: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: INK, borderWidth: 1, borderColor: '#ffffff' },
   added: { backgroundColor: colors.accent, borderColor: colors.accent },
 });

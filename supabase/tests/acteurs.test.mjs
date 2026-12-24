@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, test } from 'node:test';
-import { files, filesBefore } from './migrations.mjs';
+import { filesBefore } from './migrations.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const SQL_09C = read('migrations/09c_acteurs.sql');
@@ -38,7 +38,7 @@ async function createDatabase(names) {
 }
 const PERSON = '99999999-9999-4999-8999-999999999999';
 const before = await createDatabase(filesBefore('09c')); // la vraie base avant le 09c
-const model = await createDatabase(files);
+const model = await createDatabase(filesBefore('09h'));
 await model.exec(`insert into public.people (id, external_id, name) values ('${PERSON}', '1', 'Actrice')`);
 beforeEach(async () => {
   db = await model.clone();

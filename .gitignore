@@ -45,3 +45,6 @@ example
 
 # Catalogue de thèmes : reste sur le PC
 /catalogue-themes.csv
+
+# Fichiers temporaires de la commande supabase
+/supabase/.temp/

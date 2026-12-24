@@ -1,11 +1,11 @@
-// Tests des badges (fichiers SQL 09d et 09e).
+// Tests des badges (fichiers SQL 09d et 09e), avant les paliers du 09h.
 // Lancer avec : npm run test:db
 
 import { PGlite } from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, test } from 'node:test';
-import { files, filesBefore } from './migrations.mjs';
+import { filesBefore } from './migrations.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const SQL_09D = read('migrations/09d_badges.sql');
@@ -37,7 +37,7 @@ async function createDatabase(names) {
       from public.titles t, generate_series(0, 1) s, generate_series(1, 4) n where t.external_id = 'tv:1';`);
   return base;
 }
-const model = await createDatabase(files);
+const model = await createDatabase(filesBefore('09h'));
 beforeEach(async () => {
   db = await model.clone();
 });
