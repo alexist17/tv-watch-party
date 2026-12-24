@@ -508,7 +508,8 @@ describe('Fichier SQL 08 et parties déjà jouées', () => {
     await legacyDatabase();
     const before = await photo();
     const results = await db.exec(readSql(SQL_08));
-    assert.deepEqual(results.at(-1).rows.map((row) => row.resultat), Array(7).fill('OK'));
+    assert.deepEqual(results.at(-1).rows.map((row) => row.resultat), Array(8).fill('OK'));
+    assert.deepEqual(results.find((r) => r.fields[0]?.name === 'incoherences').rows, [{ incoherences: 0 }]);
     assert.equal(await photo(), before);
 
     const alice = await daily(ALICE);
@@ -541,7 +542,64 @@ describe('Fichier SQL 08 et parties déjà jouées', () => {
       await rows('select * from public.arena_rounds order by position'), await stats(ALICE), await stats(BOB)]);
     const before = await dump();
     const results = await db.exec(readSql(SQL_08));
-    assert.deepEqual(results.at(-1).rows.map((row) => row.resultat), Array(7).fill('OK'));
+    assert.deepEqual(results.at(-1).rows.map((row) => row.resultat), Array(8).fill('OK'));
     assert.equal(await dump(), before);
+  });
+});
+
+describe('Le contrôle « incohérences » du fichier 08', () => {
+  test('test du test : une réponse mal notée est bien repérée', async () => {
+    await addQuestions(5);
+    await play(ALICE, 3);
+    await db.exec('update public.arena_answers set is_correct = false where position = 1');
+    const results = await db.exec(readSql(SQL_08));
+    assert.deepEqual(results.find((r) => r.fields[0]?.name === 'incoherences').rows, [{ incoherences: 1 }]);
+    assert.deepEqual(results.at(-1).rows.map((row) => row.resultat), [...Array(7).fill('OK'), 'PROBLÈME']);
+  });
+});
+
+describe('Outils réservés à l’utilisateur', () => {
+  const REPLAY = readFileSync(new URL('../dev/rejouer_le_defi_du_jour.sql', import.meta.url), 'utf8');
+  const replay = async (username) => (await db.exec(REPLAY.replace("'TON_PSEUDO'", `'${username}'`))).at(-1).rows[0];
+
+  test('rejouer : efface la partie du jour d’un seul pseudo, et rien d’autre', async () => {
+    await addQuestions(10);
+    await db.exec(`insert into public.arena_challenges (day, format) values (${TODAY} - 1, 'quiz');
+      insert into public.arena_attempts (user_id, challenge_id) select '${ALICE}', id from public.arena_challenges;
+      insert into public.arena_daily_xp values ('${ALICE}', ${TODAY} - 1, 10);`);
+    await play(ALICE, 5);
+    await play(BOB, 4);
+    const [{ username }] = await rows(`select username from public.profiles where id = '${ALICE}'`);
+    const others = async () => JSON.stringify([await daily(BOB), await stats(ALICE), await stats(BOB),
+      await rows(`select * from public.arena_attempts where user_id = '${BOB}'`),
+      await rows(`select * from public.arena_daily_xp where day < ${TODAY} or user_id = '${BOB}' order by user_id, day`),
+      await rows(`select t.* from public.arena_attempts t join public.arena_challenges c on c.id = t.challenge_id where c.day < ${TODAY}`)]);
+    const before = await others();
+
+    const nothing = { compte_trouve: 0, parties_effacees: 0, compteurs_effaces: 0 };
+    assert.deepEqual((await db.exec(REPLAY)).at(-1).rows[0], nothing); // pseudo oublié
+    assert.equal((await daily(ALICE)).finished, true);
+
+    assert.deepEqual(await replay(username), { compte_trouve: 1, parties_effacees: 1, compteurs_effaces: 1 });
+    assert.equal(await others(), before);
+    assert.equal((await daily(ALICE)).started, false);
+    await play(ALICE, 5);
+    assert.equal((await daily(ALICE)).xp, 30);
+  });
+
+  test('corrections du paquet 1 : trois textes changés, aucune question validée', async () => {
+    const content = (name) => readFileSync(new URL(`../content/${name}`, import.meta.url), 'utf8');
+    // L'ancienne version, telle qu'elle est déjà dans la vraie base.
+    await db.exec(content('quiz_brouillons_01.sql')
+      .replace("'Hwang Dong-hyuk'", "'Hwang Dong-hyeok'")
+      .replace("'Alexandre Astier est l’un des créateurs de la série.'", "'La série compte 458 épisodes.'")
+      .replace("'Ce film de science-fiction est sorti en 1968.'", "'Ancienne explication.'"));
+    await db.exec("update public.quiz_questions set status = 'validée' where question like '%Squid Game%'");
+    const result = (await db.exec(content('quiz_corrections_01.sql'))).at(-1).rows;
+    assert.deepEqual(result.map((q) => [q.correct_answer, q.explanation, q.status]).sort(), [
+      ['Arthur C. Clarke', 'Ce film de science-fiction est sorti en 1968.', 'brouillon'],
+      ['Hwang Dong-hyuk', 'La série a été diffusée sur Netflix de 2021 à 2025.', 'brouillon'],
+      ['M6', 'Alexandre Astier est l’un des créateurs de la série.', 'brouillon']]);
+    assert.equal((await rows('select * from public.quiz_questions')).length, 35);
   });
 });

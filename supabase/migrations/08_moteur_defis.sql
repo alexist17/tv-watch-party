@@ -616,7 +616,7 @@ commit;
 -- =====================================================================
 -- VÉRIFICATIONS (lecture seule : ces requêtes ne changent rien)
 -- Supabase affiche seulement le résultat de la dernière requête : après
--- Run, tu verras donc le résumé (vérification B).
+-- Run, tu verras donc le résumé (vérification C).
 -- =====================================================================
 
 -- ---------- A. Les parties copiées ----------
@@ -627,8 +627,16 @@ join public.arena_challenges c on c.id = t.challenge_id
 join public.profiles p on p.id = t.user_id
 order by c.day desc, p.username;
 
--- ---------- B. Résumé ----------
--- Attendu : "OK" sur les sept lignes.
+-- ---------- B. Les réponses copiées sont bien notées ----------
+-- On note à nouveau chaque réponse du quiz et on compare. Attendu : 0.
+-- Pour voir ce nombre, sélectionne ces trois lignes puis Run. Le même contrôle
+-- est refait à la ligne 8 du résumé. À lancer tant que le quiz est le seul jeu.
+select count(*) as incoherences from public.arena_answers
+where response is not null and not is_late
+  and (public.arena_quiz_grade(round_id, item_order, response) = 1) is distinct from is_correct;
+
+-- ---------- C. Résumé ----------
+-- Attendu : "OK" sur les huit lignes.
 with arena_tables as (
   select c.oid, c.relrowsecurity from pg_class c
   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'arena\_%'
@@ -680,4 +688,13 @@ select '6. Toutes les réponses de l''ancien quiz ont été copiées',
 union all
 select '7. Personne ne dépasse 30 XP de défi par jour',
        case when not exists (select 1 from public.arena_daily_xp where xp > 30) then 'OK' else 'PROBLÈME' end
+union all
+select '8. Chaque réponse du quiz est notée correctement (0 incohérence)',
+       case when not exists (
+              select 1 from public.arena_answers a
+              join public.arena_attempts t on t.id = a.attempt_id
+              join public.arena_challenges c on c.id = t.challenge_id
+              where c.format = 'quiz' and a.response is not null and not a.is_late
+                and (public.arena_quiz_grade(a.round_id, a.item_order, a.response) = 1) is distinct from a.is_correct)
+            then 'OK' else 'PROBLÈME' end
 order by controle;

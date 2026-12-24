@@ -125,13 +125,22 @@ Décisions prises avec l'utilisateur, en plus du cahier des charges :
 
 - Bêta privée avec 3 thèmes : Marvel, DC, Disney. Marques vérifiées par un juriste avant l'ouverture au public. Aucune marque dans le nom de l'app ni dans les textes des boutiques d'applications.
 - Un même format peut revenir deux jours de suite seulement si aucun autre n'est prêt (défi commun et ligues).
-- Défi commun : quiz à 5 questions.
-- Ligues : 1 ou 2 tentatives classées tant que la vidéo n'est pas branchée ; 5 ligues au maximum par joueur ; les 2 plus mauvais jours d'une saison ne comptent pas ; ligues publiques en phase 2.
+- Défi commun : quiz à 5 questions jusqu'à 60 questions validées, puis en reparler.
+- Ligues : 1 ou 2 tentatives classées ; la 3e (vidéo) plus tard, et gratuite si aucune vidéo n'est disponible ; 5 ligues au maximum par joueur ; les 2 plus mauvais jours d'une saison ne comptent pas ; ligues publiques en phase 2.
 - Récompenses de saison : 3 membres ayant joué au moins 7 jours, avec un compte de plus de 7 jours.
 - Difficulté = temps par question (25, 20 ou 15 s), pas des questions différentes.
 - Un thème sans films à classer (Friends, Prison Break) doit être combiné avec un thème qui en a.
 - Pas de « Qui a dit ça ? » (citations) ni de « Qui meurt ? » (spoil).
 - Deux membres qui se bloquent : « Joueur masqué », scores conservés. Invitation par code au début.
+- `catalogue-themes.csv` : ne plus jamais le commiter sans demander. Années 2020 à ajouter au chargement des thèmes.
+- Le jeu ne doit jamais planter quand il manque des questions : écran calme « Pas de défi aujourd'hui, reviens demain ».
+- Images (étape 2, rien n'est codé) : champ optionnel, source + licence + auteur, interrupteur « active », validation par l'utilisateur seulement, stockage privé et liens signés, signalement, Wikimedia Commons au début, ni logo ni affiche officielle, avis juridique avant l'ouverture au public.
+- « Image floue » (format `flou`, étape 2, rien n'est codé côté serveur) : le téléphone ne reçoit jamais l'image nette avant l'heure ; 5 versions privées, chronomètre, pénalités et score au serveur ; entraînement séparé.
+
+Labo (démo) :
+
+- `lib/labo` + `assets/labo` : démo de « Image floue », chargée seulement si `__DEV__` (dans `play.tsx`). Ni base, ni réseau, ni XP. Elle n'est PAS protégée contre la triche : ne jamais la réutiliser pour un jeu classé.
+- `supabase/dev` : commandes SQL de test pour l'utilisateur. Jamais une migration, jamais une fonction ouverte à l'app.
 
 Moteur de défis :
 

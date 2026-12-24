@@ -7,6 +7,12 @@ import { gameFor, type Game } from '../../../lib/arena/games';
 import { LoadError } from '../../../lib/LoadError';
 import { colors } from '../../../lib/theme';
 
+// Démo réservée au développement. Dans l'app publiée, __DEV__ vaut false : ni ce
+// code ni ses images n'y sont inclus.
+const LaboCard = __DEV__
+  ? (require('../../../lib/labo/BlurDemo') as typeof import('../../../lib/labo/BlurDemo')).LaboCard
+  : null;
+
 function describe(game: Game, challenge: Summary) {
   if (challenge.finished) {
     return `Ton score : ${challenge.score} points · ${challenge.correct}/${challenge.total} · +${challenge.xp} XP\nReviens demain pour un nouveau défi.`;
@@ -43,7 +49,7 @@ export default function Play() {
           ) : !challenge ? (
             <ActivityIndicator color={colors.accent} />
           ) : challenge.status === 'no_challenge' ? (
-            <Text style={s.text}>Pas de défi aujourd’hui. Reviens demain !</Text>
+            <Text style={s.text}>Pas de défi aujourd’hui, reviens demain.</Text>
           ) : !game ? (
             <Text style={s.text}>Mets l’app à jour pour jouer à ce défi.</Text>
           ) : (
@@ -59,6 +65,7 @@ export default function Play() {
             </>
           )}
         </View>
+        {LaboCard ? <LaboCard /> : null}
       </ScrollView>
     </SafeAreaView>
   );

@@ -468,7 +468,9 @@ describe('Brouillons', () => {
   test('aucun fichier du projet ne valide une question', () => {
     for (const name of drafts) {
       const sql = readFileSync(new URL(name, CONTENT), 'utf8').replace(/--.*/g, '');
-      assert.doesNotMatch(sql, /update|set\s+status/i);
+      // Corriger un texte est permis (la question redevient brouillon), toucher au statut jamais.
+      for (const [, changes] of sql.matchAll(/\bupdate\b([\s\S]*?)(?:\bwhere\b|;)/gi)) assert.doesNotMatch(changes, /status/i);
+      assert.doesNotMatch(sql, /set\s+status|trigger/i);
     }
     for (const name of readdirSync(MIGRATIONS)) assert.doesNotMatch(readSql(name), /set\s+status\s*=\s*'validée'/i);
   });

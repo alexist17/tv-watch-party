@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { LoadError } from '../LoadError';
 import { ProgressBar } from '../ProgressBar';
 import { colors } from '../theme';
-import { sendAnswer, type RoundResult, type RoundStep } from './api';
+import { ArenaError, sendAnswer, type RoundStep } from './api';
+import { ArenaProblem } from './ArenaProblem';
 import type { Game } from './games';
 
 // Une manche de n'importe quel jeu : chronomètre, envoi, résultat.
@@ -14,16 +14,25 @@ export function RoundView({ game, round, onNext }: { game: Game; round: RoundSte
   const [left, setLeft] = useState(round.seconds_left);
   // undefined = pas encore répondu, null = temps écoulé
   const [response, setResponse] = useState<object | null | undefined>(undefined);
-  const [result, setResult] = useState<RoundResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof sendAnswer>> | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function submit(answer: object | null) {
     setResponse(answer);
     setError(null);
+    setNotice(null);
     try {
       setResult(await sendAnswer(round, answer));
     } catch (e) {
-      setError((e as Error).message);
+      // Réponse mal comprise : rien n'est enregistré, le joueur choisit à nouveau
+      // dans le temps qui lui reste.
+      if (e instanceof ArenaError && e.status === 'invalid') {
+        setNotice(e.message);
+        setResponse(undefined);
+      } else {
+        setError(e as Error);
+      }
     }
   }
 
@@ -53,13 +62,17 @@ export function RoundView({ game, round, onNext }: { game: Game; round: RoundSte
       <game.Board view={round.view} response={response ?? null} reveal={result?.reveal ?? null}
         disabled={!waiting} onAnswer={submit} />
 
+      {notice ? <Text style={s.notice} accessibilityLiveRegion="polite">{notice}</Text> : null}
       {error ? (
-        <LoadError message={error} onRetry={() => submit(response ?? null)} />
+        <ArenaProblem error={error} onRetry={() => submit(response ?? null)} />
       ) : result ? (
         <View style={s.card}>
           <Text style={[s.verdict, { color: result.is_correct ? colors.good : colors.bad }]}>
             {result.is_correct ? 'Bonne réponse !' : result.is_late ? 'Temps écoulé' : 'Raté !'}
           </Text>
+          {result.status === 'already_answered' ? (
+            <Text style={s.explanation}>Cette manche était déjà jouée : ta première réponse a été gardée.</Text>
+          ) : null}
           {result.points > 0 ? (
             <Text style={s.points}>
               +{result.points} points{result.xp_gained > 0 ? ` · +${result.xp_gained} XP` : ''}
@@ -81,6 +94,7 @@ const s = StyleSheet.create({
   time: { color: colors.text, fontSize: 18, fontWeight: '800' },
   urgent: { color: colors.bad },
   card: { backgroundColor: colors.card, borderRadius: 16, padding: 18, borderWidth: 1, borderColor: colors.border, marginTop: 6 },
+  notice: { color: colors.text, fontSize: 15, lineHeight: 22, textAlign: 'center', marginVertical: 6 },
   verdict: { fontSize: 18, fontWeight: '800' },
   points: { color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 4 },
   explanation: { color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 8 },

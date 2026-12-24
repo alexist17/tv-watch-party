@@ -15,7 +15,8 @@ type Reveal = {
 function Board({ view, response, reveal, disabled, onAnswer }: BoardProps) {
   const { question, choices } = view as View;
   const solution = reveal as Reveal | null;
-  const picked = (response as { choice: number } | null)?.choice;
+  // Après la réponse, c'est le choix gardé par le serveur qui compte.
+  const picked = solution ? solution.choice : (response as { choice: number } | null)?.choice;
 
   return (
     <>

@@ -3,18 +3,18 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchNextRound } from '../../lib/arena/api';
+import { ArenaProblem } from '../../lib/arena/ArenaProblem';
 import { ChallengeSummary } from '../../lib/arena/ChallengeSummary';
 import { gameFor } from '../../lib/arena/games';
 import { RoundView } from '../../lib/arena/RoundView';
 import { BackButton } from '../../lib/BackButton';
-import { LoadError } from '../../lib/LoadError';
 import { colors } from '../../lib/theme';
 
 // Joue un défi, quel que soit le jeu : le serveur dit lequel, games.ts donne l'écran.
 export default function ChallengeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [step, setStep] = useState<Awaited<ReturnType<typeof fetchNextRound>> | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   // Demande la manche suivante, ou le score si la partie est finie.
@@ -24,7 +24,7 @@ export default function ChallengeScreen() {
     setError(null);
     fetchNextRound(id)
       .then((found) => active && setStep(found))
-      .catch((e: Error) => active && setError(e.message));
+      .catch((e: Error) => active && setError(e));
     return () => {
       active = false;
     };
@@ -37,7 +37,7 @@ export default function ChallengeScreen() {
     <SafeAreaView style={s.container}>
       <BackButton />
       {error ? (
-        <LoadError message={error} onRetry={next} />
+        <ArenaProblem error={error} onRetry={next} />
       ) : !step ? (
         <ActivityIndicator style={s.loading} color={colors.accent} />
       ) : !game ? (

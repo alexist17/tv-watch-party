@@ -42,19 +42,26 @@ export type Summary = {
   results: { position: number; is_correct: boolean; points: number }[];
 };
 
-const NO_CHALLENGE = 'Ce défi n’est plus disponible. Retourne à l’onglet Jouer.';
+// Un refus du serveur, avec son "status" pour que l'écran sache quoi proposer.
+export class ArenaError extends Error {
+  constructor(message: string, readonly status: string) {
+    super(message);
+  }
+}
+
+const NO_CHALLENGE = 'Ce défi n’est plus disponible. Le défi du jour t’attend dans l’onglet Jouer.';
 const MESSAGES: Record<string, string> = {
-  too_fast: 'Tu vas trop vite. Patiente une minute avant de réessayer.',
+  too_fast: 'Doucement ! Attends une petite minute, puis réessaie.',
   not_authenticated: 'Ta session a expiré. Reconnecte-toi.',
   not_available: NO_CHALLENGE,
   not_served: NO_CHALLENGE,
-  invalid: 'Cette réponse n’a pas pu être enregistrée.',
+  invalid: 'Cette réponse n’a pas été comprise. Choisis à nouveau.',
 };
 
 async function call<T extends { status: string }>(name: string, params?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(name, params);
   if (error || !data) throw new Error('Connexion impossible. Vérifie ton accès à Internet.');
-  if (MESSAGES[data.status]) throw new Error(MESSAGES[data.status]);
+  if (MESSAGES[data.status]) throw new ArenaError(MESSAGES[data.status], data.status);
   return data as T;
 }
 
@@ -66,6 +73,7 @@ export function fetchNextRound(challengeId: string) {
   return call<({ status: 'round' } & RoundStep) | ({ status: 'finished' } & Summary)>('next_round', { p_challenge: challengeId });
 }
 
+// "already_answered" : la manche était déjà jouée, on reçoit le premier résultat.
 // response = null quand le temps est écoulé. Renvoyer la même réponse après une
 // coupure est sans danger : le serveur garde toujours la première.
 export function sendAnswer(round: RoundStep, response: object | null) {
