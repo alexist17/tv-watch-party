@@ -4,15 +4,30 @@
 export type DiscoverType = 'all' | 'movie' | 'tv' | 'anime' | 'documentary';
 export type DiscoverSort = 'popular' | 'new' | 'top' | 'upcoming';
 export type Genre = keyof typeof GENRE_LABELS;
-export type DiscoverFilters = { type: DiscoverType; sort: DiscoverSort; genre: Genre | null };
+export type Language = keyof typeof LANGUAGE_LABELS;
+export type MinRating = '5' | '6' | '7' | '8' | '9';
+export type DiscoverFilters = {
+  type: DiscoverType;
+  sort: DiscoverSort;
+  genre: Genre | null;
+  year: number | null;
+  minRating: MinRating | null; // note TMDB, pas celle de nos membres
+  language: Language | null;
+};
 
-export const NO_FILTERS: DiscoverFilters = { type: 'all', sort: 'popular', genre: null };
+export const NO_FILTERS: DiscoverFilters = {
+  type: 'all', sort: 'popular', genre: null, year: null, minRating: null, language: null,
+};
+
+// Les rangées de Découvrir. D'autres viendront plus tard (par genre, par thème).
+export const ROW_TYPES = ['movie', 'tv', 'anime', 'documentary'] as const;
+export type RowType = (typeof ROW_TYPES)[number];
 
 const TYPE_LABELS: Record<DiscoverType, string> = {
   all: 'Tout',
   movie: 'Films',
   tv: 'Séries',
-  anime: 'Animes',
+  anime: 'Animés',
   documentary: 'Documentaires',
 };
 
@@ -38,6 +53,21 @@ const GENRE_LABELS = {
   history: 'Histoire et guerre',
 };
 
+const LANGUAGE_LABELS = {
+  fr: 'Français',
+  en: 'Anglais',
+  es: 'Espagnol',
+  it: 'Italien',
+  de: 'Allemand',
+  pt: 'Portugais',
+  ja: 'Japonais',
+  ko: 'Coréen',
+  zh: 'Chinois',
+  hi: 'Hindi',
+  tr: 'Turc',
+  ar: 'Arabe',
+};
+
 // TMDB n'a pas ces genres pour les séries.
 const FILM_ONLY: Genre[] = ['thriller', 'horror', 'romance'];
 
@@ -49,6 +79,10 @@ function toChoices<T extends string>(labels: Record<T, string>): Choice<T>[] {
 
 export const TYPE_CHOICES = toChoices(TYPE_LABELS);
 export const SORT_CHOICES = toChoices(SORT_LABELS);
+export const LANGUAGE_CHOICES = toChoices(LANGUAGE_LABELS);
+export const RATING_CHOICES: Choice<MinRating>[] = (['5', '6', '7', '8', '9'] as const)
+  .map((value) => ({ value, label: `${value} et plus` }));
+export const ROW_HEADINGS: Record<RowType, string> = TYPE_LABELS;
 const GENRE_CHOICES = toChoices(GENRE_LABELS);
 
 // Les genres utiles pour ce type : on ne propose pas un choix toujours vide.
@@ -65,16 +99,21 @@ export function withType(filters: DiscoverFilters, type: DiscoverType): Discover
   return { ...filters, type, genre: keep ? filters.genre : null };
 }
 
-export function hasFilters({ type, sort, genre }: DiscoverFilters) {
-  return type !== 'all' || sort !== 'popular' || genre !== null;
+// Le nombre de filtres actifs, affiché sur le bouton « Filtres ».
+export function countFilters(filters: DiscoverFilters) {
+  return (Object.keys(NO_FILTERS) as (keyof DiscoverFilters)[])
+    .filter((key) => filters[key] !== NO_FILTERS[key]).length;
 }
 
-// Le titre au-dessus de la liste, par exemple "Nouveautés · Séries · Drame".
-export function describeFilters(filters: DiscoverFilters) {
-  if (!hasFilters(filters)) return 'Populaires cette semaine';
-  const { type, sort, genre } = filters;
-  // Dans "Tout", un genre propre aux films ne montre que des films : on le dit.
-  const shownType = type === 'all' && genre && FILM_ONLY.includes(genre) ? 'movie' : type;
-  return [SORT_LABELS[sort], shownType !== 'all' && TYPE_LABELS[shownType], genre && GENRE_LABELS[genre]]
-    .filter(Boolean).join(' · ');
+export function hasFilters(filters: DiscoverFilters) {
+  return countFilters(filters) > 0;
+}
+
+// Le titre au-dessus de la grille, par exemple "Nouveautés · Séries · Drame · 2024".
+// Le tri n'est pas écrit pour une recherche : il ne s'y applique pas.
+export function describeFilters({ type, sort, genre, year, minRating, language }: DiscoverFilters, searching: boolean) {
+  return [
+    !searching && SORT_LABELS[sort], type !== 'all' && TYPE_LABELS[type], genre && GENRE_LABELS[genre],
+    year, minRating && `${minRating}/10 et plus`, language && LANGUAGE_LABELS[language],
+  ].filter(Boolean).join(' · ');
 }

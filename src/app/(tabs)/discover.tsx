@@ -1,65 +1,42 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fetchCatalog, type Title } from '../../../lib/catalog';
-import {
-  describeFilters, genresFor, hasFilters, NO_FILTERS, SORT_CHOICES, TYPE_CHOICES, withType,
-} from '../../../lib/discoverFilters';
-import { FilterRow } from '../../../lib/FilterRow';
+import { useAuth } from '../../../lib/auth';
+import type { Title } from '../../../lib/catalog';
+import { countFilters, NO_FILTERS } from '../../../lib/discoverFilters';
+import { DiscoverShelves } from '../../../lib/DiscoverShelves';
+import { FilterSheet } from '../../../lib/FilterSheet';
 import { RecentSearchList } from '../../../lib/RecentSearchList';
 import { colors } from '../../../lib/theme';
-import { TitleCard } from '../../../lib/TitleCard';
+import { TitleGrid } from '../../../lib/TitleGrid';
 import { TmdbAttribution } from '../../../lib/TmdbAttribution';
 import { useRecentSearches } from '../../../lib/useRecentSearches';
+import { useWatchlistButton } from '../../../lib/useWatchlistButton';
 
 export default function Discover() {
+  const { session } = useAuth();
+  return session ? <DiscoverView userId={session.user.id} /> : null;
+}
+
+function DiscoverView({ userId }: { userId: string }) {
   const router = useRouter();
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [sheet, setSheet] = useState(false);
   // Vrai dès qu'on touche la barre de recherche, jusqu'à « Annuler ».
   const [searching, setSearching] = useState(false);
   const recent = useRecentSearches();
-  const [titles, setTitles] = useState<Title[]>([]);
-  const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  // Numéro de la dernière demande : une réponse en retard est ignorée.
-  const lastRequest = useRef(0);
+  const watchlist = useWatchlistButton(userId);
+  const active = countFilters(filters);
 
   // On attend une petite pause dans la frappe avant de chercher.
   useEffect(() => {
     const timer = setTimeout(() => setQuery(input.trim()), 400);
     return () => clearTimeout(timer);
   }, [input]);
-
-  async function load(nextPage: number) {
-    const request = ++lastRequest.current;
-    setLoading(true);
-    setError(null);
-    if (nextPage === 1) setTitles([]);
-    try {
-      const result = await fetchCatalog(query, filters, nextPage);
-      if (request !== lastRequest.current) return;
-      setTitles((current) => {
-        if (nextPage === 1) return result.titles;
-        const known = new Set(current.map((t) => t.id));
-        return [...current, ...result.titles.filter((t) => !known.has(t.id))];
-      });
-      setPage(nextPage);
-      setTotalPages(result.total_pages);
-    } catch (e) {
-      if (request === lastRequest.current) setError((e as Error).message);
-    } finally {
-      if (request === lastRequest.current) setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load(1);
-  }, [query, filters]);
 
   // On retient une recherche validée ou suivie d'un choix, pas chaque lettre tapée.
   function submit(text: string) {
@@ -83,12 +60,6 @@ export default function Discover() {
     router.push({ pathname: '/title/[id]', params: { id: title.id } });
   }
 
-  function loadMore() {
-    if (!loading && !error && page > 0 && page < totalPages) load(page + 1);
-  }
-
-  const genres = genresFor(filters.type);
-
   return (
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
       <Text style={s.title}>Découvrir</Text>
@@ -102,69 +73,32 @@ export default function Discover() {
             <Text style={s.link}>Annuler</Text>
           </Pressable>
         ) : null}
+        <Pressable style={[s.filters, active > 0 && s.filtersOn]} accessibilityRole="button"
+          accessibilityLabel={active > 0 ? `Filtres, ${active} actif${active > 1 ? 's' : ''}` : 'Filtres'}
+          onPress={() => { Keyboard.dismiss(); setSheet(true); }}>
+          <Ionicons name="options-outline" size={22} color={colors.text} />
+          {active > 0 ? <Text style={s.count}>{active}</Text> : null}
+        </Pressable>
       </View>
+      {active > 0 ? (
+        <Pressable style={s.reset} accessibilityRole="button" onPress={() => setFilters(NO_FILTERS)} hitSlop={8}>
+          <Text style={s.link}>Effacer les filtres</Text>
+        </Pressable>
+      ) : null}
 
       {searching && !input && recent.searches.length > 0 ? (
         <RecentSearchList searches={recent.searches} onPick={submit} onRemove={recent.remove} onClear={recent.clear} />
+      ) : query || filters.type !== 'all' ? (
+        <TitleGrid key={JSON.stringify([query, filters])} query={query} filters={filters} watchlist={watchlist} onOpen={open} />
       ) : (
-        <FlatList
-          style={s.list}
-          contentContainerStyle={s.listContent}
-          data={titles}
-          keyExtractor={(item) => item.id}
-          numColumns={3}
-          columnWrapperStyle={s.row}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.6}
-          ListHeaderComponent={
-            <>
-              {query ? null : (
-                <View style={s.filters}>
-                  <FilterRow label="Type" choices={TYPE_CHOICES} value={filters.type}
-                    onChange={(type) => setFilters(withType(filters, type))} />
-                  <FilterRow label="Tri" choices={SORT_CHOICES} value={filters.sort}
-                    onChange={(sort) => setFilters({ ...filters, sort })} />
-                  {genres.length > 0 ? (
-                    <FilterRow label="Genre" choices={genres} value={filters.genre}
-                      onChange={(genre) => setFilters({ ...filters, genre: genre === filters.genre ? null : genre })} />
-                  ) : null}
-                </View>
-              )}
-              <View style={s.sectionRow}>
-                <Text style={s.section}>{query ? `Résultats pour « ${query} »` : describeFilters(filters)}</Text>
-                {!query && hasFilters(filters) ? (
-                  <Pressable accessibilityRole="button" onPress={() => setFilters(NO_FILTERS)} hitSlop={12}>
-                    <Text style={s.link}>Effacer</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            </>
-          }
-          renderItem={({ item }) => (
-            <View style={s.item}><TitleCard title={item} onPress={() => open(item)} /></View>
-          )}
-          ListFooterComponent={
-            <View style={s.footer}>
-              {loading ? (
-                <ActivityIndicator color={colors.accent} />
-              ) : error ? (
-                <>
-                  <Text style={s.message}>{error}</Text>
-                  <Pressable style={s.retry} accessibilityRole="button"
-                    onPress={() => load(titles.length ? page + 1 : 1)}>
-                    <Text style={s.retryText}>Réessayer</Text>
-                  </Pressable>
-                </>
-              ) : titles.length === 0 ? (
-                <Text style={s.message}>Aucun titre trouvé.</Text>
-              ) : null}
-            </View>
-          }
-        />
+        <DiscoverShelves filters={filters} watchlist={watchlist} onOpen={open} />
       )}
       <TmdbAttribution />
+
+      {sheet ? (
+        <FilterSheet filters={filters} searching={!!query} onClose={() => setSheet(false)}
+          onApply={(next) => { setFilters(next); setSheet(false); }} />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -173,18 +107,10 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 20, paddingTop: 20 },
   title: { color: colors.text, fontSize: 28, fontWeight: '800', marginBottom: 16 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  input: { flex: 1, backgroundColor: colors.card, color: colors.text, borderRadius: 14, padding: 14, fontSize: 16, borderWidth: 1, borderColor: colors.border },
+  input: { flex: 1, minWidth: 0, backgroundColor: colors.card, color: colors.text, borderRadius: 14, padding: 14, fontSize: 16, borderWidth: 1, borderColor: colors.border },
   link: { color: colors.accent, fontSize: 15, fontWeight: '700' },
-  filters: { marginTop: 14 },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10, marginBottom: 12 },
-  section: { flex: 1, color: colors.muted, fontSize: 15, fontWeight: '700' },
-  // La liste touche les bords de l'écran, pour que les filtres défilent jusqu'au bout.
-  list: { flex: 1, marginHorizontal: -20 },
-  listContent: { paddingHorizontal: 20 },
-  row: { gap: 12, marginBottom: 16 },
-  item: { flex: 1, maxWidth: '31%' },
-  footer: { paddingVertical: 20, alignItems: 'center', gap: 12 },
-  message: { color: colors.muted, fontSize: 15, textAlign: 'center' },
-  retry: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 20 },
-  retryText: { color: colors.text, fontWeight: '700' },
+  filters: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 50, minHeight: 50, paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  filtersOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  count: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  reset: { alignSelf: 'flex-end', marginTop: 12 },
 });

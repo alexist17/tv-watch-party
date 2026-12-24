@@ -40,6 +40,13 @@ export async function fetchLibrary(userId: string): Promise<LibraryItem[]> {
   return rows.map(toItem);
 }
 
+// Seulement les statuts, pour savoir ce qui est déjà dans ma liste.
+export async function fetchStatuses(userId: string): Promise<Map<string, WatchStatus>> {
+  const rows = await readAll<{ title_id: string; status: WatchStatus }>(LIST_ERROR, (from, to) =>
+    supabase.from('watch_entries').select('title_id, status').eq('user_id', userId).order('id').range(from, to));
+  return new Map(rows.map((row) => [row.title_id, row.status]));
+}
+
 // ---------- Mes stats ----------
 
 export type MyStats = {

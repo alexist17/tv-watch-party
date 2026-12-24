@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import { hasFilters, type DiscoverFilters } from './discoverFilters';
+import type { DiscoverFilters, RowType } from './discoverFilters';
+import { remember } from './remember';
 import { supabase } from './supabase';
 
 export type MediaType = 'movie' | 'tv' | 'anime' | 'documentary';
@@ -18,7 +19,7 @@ export type Title = {
 export const TITLE_COLUMNS =
   'id, external_id, media_type, title, original_title, overview, poster_path, release_date';
 
-type CatalogPage = { titles: Title[]; page: number; total_pages: number };
+export type CatalogPage = { titles: Title[]; page: number; total_pages: number };
 
 export type WatchStatus = 'watchlist' | 'watching' | 'completed' | 'dropped';
 export type WatchEntry = { id: string; status: WatchStatus; rating: number | null };
@@ -32,7 +33,9 @@ export const MEDIA_LABELS: Record<MediaType, string> = {
 
 const NETWORK_ERROR = 'Connexion impossible. Vérifie ton accès à Internet.';
 
-export function posterUrl(path: string | null, size: 'w342' | 'w500') {
+export type PosterSize = 'w185' | 'w342' | 'w500';
+
+export function posterUrl(path: string | null, size: PosterSize) {
   return path ? `https://image.tmdb.org/t/p/${size}${path}` : null;
 }
 
@@ -60,11 +63,31 @@ export async function invokeCatalog<T>(body: Record<string, unknown>): Promise<T
   throw new Error(NETWORK_ERROR);
 }
 
-// Les filtres ne s'appliquent pas à une recherche. Sans recherche ni filtre : les populaires de la semaine.
-export function fetchCatalog(query: string, filters: DiscoverFilters, page: number) {
-  if (query) return invokeCatalog<CatalogPage>({ action: 'search', query, page });
-  if (hasFilters(filters)) return invokeCatalog<CatalogPage>({ action: 'discover', ...filters, page });
-  return invokeCatalog<CatalogPage>({ action: 'popular', page });
+// Les titres d'une recherche ou d'un choix de filtres.
+export function fetchCatalog(query: string, { minRating, ...filters }: DiscoverFilters, page: number) {
+  const body = { ...filters, min_rating: minRating && Number(minRating), page };
+  return query
+    ? invokeCatalog<CatalogPage>({ action: 'search', query, ...body })
+    : invokeCatalog<CatalogPage>({ action: 'discover', ...body });
+}
+
+export type DiscoverHome = { popular: CatalogPage; rows: { type: RowType; first: CatalogPage }[] };
+
+// Les rangées de Découvrir. Le serveur les garde 6 heures, le téléphone 1 heure.
+export function fetchDiscoverHome(): Promise<DiscoverHome> {
+  return remember('discover', async () => {
+    type Row = { type: RowType; titles: Title[]; total_pages: number };
+    const found = await invokeCatalog<{ popular: Title[]; rows: Row[] }>({ action: 'home' });
+    return {
+      popular: { titles: found.popular, page: 1, total_pages: 1 },
+      rows: found.rows.map(({ type, titles, total_pages }) => ({ type, first: { titles, page: 1, total_pages } })),
+    };
+  });
+}
+
+// La suite d'une rangée.
+export function fetchRow(type: RowType, page: number) {
+  return invokeCatalog<CatalogPage>({ action: 'row', type, page });
 }
 
 export async function fetchTitle(id: string): Promise<Title | null> {
@@ -123,6 +146,13 @@ export async function saveEntry(userId: string, titleId: string, changes: EntryC
     if (retried.data) return retried.data;
   }
   throw new Error('Enregistrement impossible. Réessaie.');
+}
+
+// Ajoute sans jamais modifier : un titre déjà vu ou en cours reste comme il est.
+export async function addToWatchlist(userId: string, titleId: string) {
+  const { error } = await supabase
+    .from('watch_entries').insert({ user_id: userId, title_id: titleId, status: 'watchlist' });
+  if (error && error.code !== '23505') throw new Error('Enregistrement impossible. Réessaie.');
 }
 
 export async function removeEntry(entryId: string) {

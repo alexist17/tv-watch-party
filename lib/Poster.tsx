@@ -1,10 +1,10 @@
 import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
-import { posterUrl, type Title } from './catalog';
+import { posterUrl, type PosterSize, type Title } from './catalog';
 import { colors } from './theme';
 
 // L'affiche d'un titre, ou son nom s'il n'a pas d'affiche.
-export function Poster({ title, size }: { title: Title; size: 'w342' | 'w500' }) {
+export function Poster({ title, size }: { title: Title; size: PosterSize }) {
   const url = posterUrl(title.poster_path, size);
   return (
     <View style={s.frame}>

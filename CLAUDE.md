@@ -84,14 +84,15 @@ En pause :
   - `08_moteur_defis.sql` (confirmé par l'utilisateur). Ne plus le relancer après le 09 : il remettrait l'ancien tirage du quiz.
   - `09_quiz_dix_questions.sql` (confirmé par l'utilisateur, 8 OK)
   - `09b_confidentialite.sql`, `09d_badges.sql`, `09e_limite_badges.sql` (confirmés par l'utilisateur). Si le 09d est relancé, relancer le 09e puis le 09c juste après.
-- `09c_acteurs.sql` : écrit et testé, PAS ENCORE appliqué. À lancer avant de redéployer `catalog`. L'ordre réel de lancement est dans `supabase/tests/migrations.mjs`.
+- `09f_cache_catalogue.sql` : écrit et testé, PAS ENCORE appliqué. `catalog` marche aussi sans lui, mais sans cache.
+- `09c_acteurs.sql` : écrit et testé, PAS ENCORE appliqué. Sans lui, la distribution reste cachée dans l'app. L'ordre réel de lancement est dans `supabase/tests/migrations.mjs`.
 - `10_frise.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09, quand ses écrans seront prêts dans l'app.
 - Prochain fichier à créer ensuite : `11_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
 
 ### Catalogue TMDB
 
-- Fonction serveur `supabase/functions/catalog`, déployée dans Supabase avec « Verify JWT » activé (à laisser activé). Après une modification, l'utilisateur doit la redéployer.
+- Fonction serveur `supabase/functions/catalog`, déployée dans Supabase avec « Verify JWT » activé (à laisser activé). Après une modification, l'utilisateur la relit et la redéploie lui-même (`npx supabase functions deploy catalog --remote=<projet> --use-api`, jamais avec `--no-verify-jwt`).
 - Le jeton TMDB est dans les secrets Supabase (`TMDB_READ_TOKEN`), jamais dans l'app, `.env` ou Git.
 
 ### Épisodes et commentaires (choix validés)
@@ -105,7 +106,11 @@ En pause :
 
 ### Découvrir (choix validés)
 
-- Filtres : type, tri (Populaires, Nouveautés, Mieux notés, Bientôt) et genre. Les clés sont écrites à deux endroits, à garder identiques : `lib/discoverFilters.ts` et `supabase/functions/catalog`.
+- Écran : recherche + bouton « Filtres » (feuille), rangée « Populaire cette semaine » (10 titres, médailles), puis rangées Films, Séries, Animés, Documentaires. Un type choisi = grille. Un filtre actif cache le classement (TMDB ne filtre pas ses tendances).
+- Filtres : type, tri, genre, année, note TMDB minimale, langue. Les clés sont écrites à deux endroits, à garder identiques : `lib/discoverFilters.ts` et `supabase/functions/catalog`.
+- Animés (animation + pays d'origine Japon) et documentaires (genre TMDB) : des approximations.
+- Recherche filtrée : TMDB ne sait pas le faire, `catalog` trie 3 pages à la fois. Le tri ne s'applique pas à une recherche.
+- Pas d'aperçu des tendances sur l'Accueil pour l'instant. Gratuit, sans pub.
 - Historique de recherche : gardé sur le téléphone seulement, 10 recherches au maximum, séparé par compte.
 
 ### Quiz du jour (choix validés)
@@ -128,9 +133,9 @@ En pause :
 
 ### Ordre validé
 
-Écran Succès (codé : `src/app/badges.tsx`), refonte de Découvrir avec les tendances (plan à valider), fiche acteur et 09c (codés et testés, à activer ensuite), 10 La Frise, 11 images et Image floue, 12 ligues, 13 saisons, 14 classements.
+Écran Succès (codé : `src/app/badges.tsx`), refonte de Découvrir avec les tendances (codée, `catalog` à redéployer par l'utilisateur après relecture), fiche acteur et 09c (codés et testés, à activer ensuite), 10 La Frise, 11 images et Image floue, 12 ligues, 13 saisons, 14 classements.
 
-### Fiche acteur (codée) et tendances (pas codées)
+### Fiche acteur et tendances (codées)
 
 - Fiche acteur : 50 titres par action, 5 actions par heure, aucun XP, un seul résumé d'activité, pas de noms de personnages, attribution TMDB, « Acteur préféré » privé par défaut (table dans le 09c).
 - « Populaire cette semaine », dans Découvrir, avec « d'après l'intérêt des utilisateurs de TMDB ». Jamais « les plus regardés ». Médailles 1-2-3 avec numéro visible et texte alternatif, puis numéros jusqu'à 10, cache serveur, aucune pub. La doc TMDB propose jour ou semaine, sans filtre par pays, et ne dit pas si c'est mondial : ne pas l'affirmer.

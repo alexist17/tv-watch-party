@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../lib/auth';
 import { BackButton } from '../../../lib/BackButton';
 import type { WatchStatus } from '../../../lib/catalog';
-import { fetchLibrary } from '../../../lib/library';
+import { fetchStatuses } from '../../../lib/library';
 import { LoadError } from '../../../lib/LoadError';
 import {
   BULK_LIMIT, bulkTrack, eligibleTitles, fetchFavorites, fetchFilmography, setFavorite, type BulkStatus, type Filmography,
@@ -42,9 +42,9 @@ function PersonView({ userId, person, titles, total }: Filmography & { userId: s
   const router = useRouter();
   const { busy, run } = useAction();
   const { data: mine, error, reload } = useFocusLoad(useCallback(async () => {
-    const [library, favorites] = await Promise.all([fetchLibrary(userId), fetchFavorites(userId)]);
+    const [statuses, favorites] = await Promise.all([fetchStatuses(userId), fetchFavorites(userId)]);
     return {
-      statuses: new Map(library.map((item) => [item.title.id, item.status])),
+      statuses,
       favorite: favorites.some((other) => other.id === person.id),
     };
   }, [userId, person.id]));

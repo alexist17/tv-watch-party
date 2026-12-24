@@ -1,24 +1,26 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { MEDIA_LABELS, yearOf, type Title } from './catalog';
+import { MEDIA_LABELS, yearOf, type PosterSize, type Title } from './catalog';
 import { Poster } from './Poster';
 import { colors } from './theme';
 
 type Props = {
   title: Title;
   info?: string; // remplace le type et l'année
+  size?: PosterSize;
+  label?: string; // le texte lu par le lecteur d'écran
   checked?: boolean; // si présent, la carte devient une case à cocher
   onPress: () => void;
 };
 
 // L'affiche d'un titre avec son nom dessous.
-export function TitleCard({ title, info, checked, onPress }: Props) {
+export function TitleCard({ title, info, size = 'w342', label, checked, onPress }: Props) {
   const choosing = checked !== undefined;
   return (
     <Pressable style={checked === false && s.off} accessibilityRole={choosing ? 'checkbox' : 'button'}
-      accessibilityState={choosing ? { checked } : undefined} accessibilityLabel={choosing ? title.title : undefined}
+      accessibilityState={choosing ? { checked } : undefined} accessibilityLabel={label ?? (choosing ? title.title : undefined)}
       onPress={onPress}>
-      <Poster title={title} size="w342" />
+      <Poster title={title} size={size} />
       {choosing ? (
         <View style={s.mark}>
           <Ionicons name={checked ? 'checkmark-circle' : 'ellipse-outline'} size={28} color={checked ? colors.accent : colors.text} />
