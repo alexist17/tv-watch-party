@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../lib/auth';
+import { HomeSummarySection } from '../../../lib/HomeSummarySection';
 import { ResumeSection } from '../../../lib/ResumeSection';
 import { supabase } from '../../../lib/supabase';
 import { colors } from '../../../lib/theme';
@@ -38,6 +39,7 @@ export default function Home() {
         )}
       </View>
       {session ? <ResumeSection userId={session.user.id} /> : null}
+      {session ? <HomeSummarySection userId={session.user.id} /> : null}
       <View style={s.card}>
         <Text style={s.text}>Le fil d’activité de tes amis apparaîtra ici dès que tu auras des amis et des publications.</Text>
       </View>

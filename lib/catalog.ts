@@ -15,6 +15,9 @@ export type Title = {
   release_date: string | null;
 };
 
+export const TITLE_COLUMNS =
+  'id, external_id, media_type, title, original_title, overview, poster_path, release_date';
+
 type CatalogPage = { titles: Title[]; page: number; total_pages: number };
 
 export type WatchStatus = 'watchlist' | 'watching' | 'completed' | 'dropped';
@@ -67,7 +70,7 @@ export function fetchCatalog(query: string, filters: DiscoverFilters, page: numb
 export async function fetchTitle(id: string): Promise<Title | null> {
   const { data, error } = await supabase
     .from('titles')
-    .select('id, external_id, media_type, title, original_title, overview, poster_path, release_date')
+    .select(TITLE_COLUMNS)
     .eq('id', id)
     .maybeSingle();
   if (error) throw new Error('Impossible de charger cette fiche.');

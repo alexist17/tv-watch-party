@@ -21,7 +21,8 @@ En place :
 - Fiches films et séries, saisons, épisodes, notes, progression en pourcentage
 - Discussions par film et par épisode : commentaires, réponses, réactions, tri, signalement, blocage
 - Jouer : quiz du jour, affiché « Défi du jour » (testé sur téléphone par l'utilisateur)
-- Base : fichiers SQL 01 à 08 appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
+- Profil : premières stats, « Ma liste » (4 statuts), « Mon historique » ; aperçu sur l'Accueil (codé, à tester sur téléphone)
+- Base : fichiers SQL 01 à 09 appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
 - Fonction serveur `catalog` déployée, avec « Verify JWT » activé
 - Code sur GitHub (dépôt privé)
 
@@ -81,9 +82,9 @@ En pause :
   - `06_reponses.sql`
   - `07_quiz_du_jour.sql` (l'utilisateur confirme que le quiz marche). Ne plus le relancer après le 08 : il rouvrirait l'ancien quiz.
   - `08_moteur_defis.sql` (confirmé par l'utilisateur). Ne plus le relancer après le 09 : il remettrait l'ancien tirage du quiz.
-- `09_quiz_dix_questions.sql` : écrit, PAS ENCORE appliqué. À lancer seulement avec au moins 10 questions validées.
-- `09b` (confidentialité : liste et stats privées par défaut) et `09c` (fiche acteur, actions groupées) : prévus, PAS écrits, plan à valider par l'utilisateur.
-- `09d_badges.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09 ; ne dépend ni du 09b ni du 09c.
+  - `09_quiz_dix_questions.sql` (confirmé par l'utilisateur, 8 OK)
+- Écrits et testés, PAS ENCORE appliqués, à lancer dans cet ordre : `09b_confidentialite.sql`, `09d_badges.sql` (relu, ne plus le changer), `09e_limite_badges.sql` (ne plus relancer le 09d après).
+- `09c_acteurs.sql` : plan validé, PAS écrit. À lancer après le 09d (il utilise `bulk_status`).
 - `10_frise.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09, quand ses écrans seront prêts dans l'app.
 - Prochain fichier à créer ensuite : `11_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
@@ -118,6 +119,19 @@ En pause :
 - Les questions sont dans `supabase/content`, pas dans les migrations. Statuts : brouillon, validée, retirée.
 - D'autres formats de jeu et d'autres langues viendront : colonnes `game_type`, `format`, `locale` et `theme_id` déjà prévues. La table `themes` est vide pour l'instant.
 
+### Profil, liste et stats (choix validés)
+
+- Liste, notes, XP, niveau et série de jours : privés par défaut (09b). Réglage `profiles.share_tracking`, coupé par défaut, limité aux personnes qui me suivent. Pas encore d'interrupteur dans l'app : à faire avec les profils et amis.
+- Classement futur : une fonction serveur qui n'expose que les joueurs ayant accepté. Ne jamais rouvrir `user_stats`.
+- Stats de base gratuites, stats détaillées Premium. Suivi, social et défis de base jamais payants. Aucun bouton payant tant que les abonnements n'existent pas.
+- Côté app : `lib/library.ts` ne lit que mes données (filtre `user_id` + RLS).
+
+### Fiche acteur et tendances (plan validé, pas codé)
+
+- Fiche acteur : 50 titres par action, 5 actions par heure, aucun XP, un seul résumé d'activité, pas de noms de personnages, attribution TMDB, « Acteur préféré » privé par défaut (table dans le 09c).
+- « Tendances de la semaine », avec « d'après l'intérêt des utilisateurs de TMDB ». Jamais « les plus regardés ». Films et séries séparés, médailles 1-2-3 avec texte alternatif, cache serveur, aucune pub. La doc TMDB propose jour ou semaine, sans filtre par pays, et ne dit pas si c'est mondial : ne pas l'affirmer.
+- Plus tard : « Hype ou déception » (ne pas le dire unique), heures/genres/calendrier, « Ce soir, j'ai 45 minutes », carte de spectateur, collections Oscars et Palme d'or (listes validées à la main), prédictions puis chat.
+
 ### Badges (choix validés, fichier 09d)
 
 - Donnés uniquement par la base (déclencheurs), jamais par l'app. Un badge gagné reste acquis. Aucun XP, aucune notification de culpabilité.
@@ -131,7 +145,7 @@ En pause :
 - Cahier des charges complet : `docs/ARENA_SPEC.md`. Le lire avant tout travail sur les ligues, les défis ou les mini-jeux.
 - Catalogue de thèmes : `catalogue-themes.csv`. Ne charger aucun thème sans demande de l'utilisateur.
 - Phase 1 validée, une étape à la fois, avec essai sur téléphone entre chaque : 1. moteur de défis (08), puis quiz à 10 questions (09), 2a. La Frise et « Lequel d'abord ? », sans image (10), 2b. images puis « Image floue » (11), 3. ligues (12), 4. saisons (13), 5. classements (14).
-- État : étape 1 terminée. Le 09 est à relire et lancer par l'utilisateur. Étape 2a : base (10) et 38 films en brouillon écrits, écrans de l'app et entraînement à faire.
+- État : étape 1 terminée, 09 appliqué. Étape 2a : base (10) et 38 films en brouillon écrits, écrans de l'app et entraînement à faire.
 
 Décisions prises avec l'utilisateur, en plus du cahier des charges :
 

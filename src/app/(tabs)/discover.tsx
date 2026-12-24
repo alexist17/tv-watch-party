@@ -2,14 +2,14 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fetchCatalog, MEDIA_LABELS, yearOf, type Title } from '../../../lib/catalog';
+import { fetchCatalog, type Title } from '../../../lib/catalog';
 import {
   describeFilters, genresFor, hasFilters, NO_FILTERS, SORT_CHOICES, TYPE_CHOICES, withType,
 } from '../../../lib/discoverFilters';
 import { FilterRow } from '../../../lib/FilterRow';
-import { Poster } from '../../../lib/Poster';
 import { RecentSearchList } from '../../../lib/RecentSearchList';
 import { colors } from '../../../lib/theme';
+import { TitleCard } from '../../../lib/TitleCard';
 import { TmdbAttribution } from '../../../lib/TmdbAttribution';
 import { useRecentSearches } from '../../../lib/useRecentSearches';
 
@@ -143,13 +143,7 @@ export default function Discover() {
             </>
           }
           renderItem={({ item }) => (
-            <Pressable style={s.item} accessibilityRole="button" onPress={() => open(item)}>
-              <Poster title={item} size="w342" />
-              <Text style={s.itemTitle} numberOfLines={2}>{item.title}</Text>
-              <Text style={s.itemInfo} numberOfLines={1}>
-                {[MEDIA_LABELS[item.media_type], yearOf(item)].filter(Boolean).join(' · ')}
-              </Text>
-            </Pressable>
+            <View style={s.item}><TitleCard title={item} onPress={() => open(item)} /></View>
           )}
           ListFooterComponent={
             <View style={s.footer}>
@@ -189,8 +183,6 @@ const s = StyleSheet.create({
   listContent: { paddingHorizontal: 20 },
   row: { gap: 12, marginBottom: 16 },
   item: { flex: 1, maxWidth: '31%' },
-  itemTitle: { color: colors.text, fontSize: 13, fontWeight: '700', marginTop: 6 },
-  itemInfo: { color: colors.muted, fontSize: 12, marginTop: 2 },
   footer: { paddingVertical: 20, alignItems: 'center', gap: 12 },
   message: { color: colors.muted, fontSize: 15, textAlign: 'center' },
   retry: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 20 },

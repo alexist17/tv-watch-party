@@ -1,4 +1,4 @@
-import type { Title } from './catalog';
+import { TITLE_COLUMNS, type Title } from './catalog';
 import { fetchEpisodes, fetchSeasons, fetchWatchedPositions, type Episode, type Season } from './episodes';
 import { findNextEpisode } from './nextEpisode';
 import { supabase } from './supabase';
@@ -44,7 +44,7 @@ export async function fetchResume(userId: string): Promise<ResumeItem[]> {
   const [entries, recent] = await Promise.all([
     supabase
       .from('watch_entries')
-      .select('title_id, titles!inner(id, external_id, media_type, title, original_title, overview, poster_path, release_date)')
+      .select(`title_id, titles!inner(${TITLE_COLUMNS})`)
       .eq('user_id', userId)
       .eq('status', 'watching')
       .like('titles.external_id', 'tv:%')

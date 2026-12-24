@@ -37,9 +37,8 @@ export function stillUrl(path: string | null) {
   return path ? `https://image.tmdb.org/t/p/w780${path}` : null;
 }
 
-// Date du jour sur le téléphone, au format de la base (AAAA-MM-JJ).
-export function today() {
-  const d = new Date();
+// Une date sur le téléphone (aujourd'hui par défaut), au format de la base (AAAA-MM-JJ).
+export function today(d = new Date()) {
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 }
 

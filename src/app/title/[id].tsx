@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../lib/auth';
 import { BackButton } from '../../../lib/BackButton';
 import {
-  fetchEntry, fetchTitle, isSeries, MEDIA_LABELS, removeEntry, saveEntry, yearOf, type Title, type WatchEntry,
+  fetchEntry, fetchTitle, isSeries, MEDIA_LABELS, removeEntry, saveEntry, yearOf, type Title, type WatchEntry, type WatchStatus,
 } from '../../../lib/catalog';
 import { formatDate, today } from '../../../lib/episodes';
 import { DiscussionScroll } from '../../../lib/DiscussionScroll';
@@ -78,6 +78,10 @@ export default function TitleDetails() {
     if (userId) run(() => saveEntry(userId, id, { status: 'completed', completed_at: today() }));
   }
 
+  function setStatus(status: WatchStatus) {
+    if (userId) run(() => saveEntry(userId, id, { status }));
+  }
+
   function rate(rating: number | null) {
     if (!userId) return;
     if (rating === null || entry?.status === 'completed') run(() => saveEntry(userId, id, { rating }));
@@ -104,6 +108,8 @@ export default function TitleDetails() {
   const upcomingFilm = !!title?.release_date && !isSeries(title) && title.release_date > today()
     && entry?.status !== 'completed';
 
+  const series = !!title && isSeries(title);
+
   return (
     <SafeAreaView style={s.container}>
       <BackButton />
@@ -127,7 +133,7 @@ export default function TitleDetails() {
           {entry ? (
             <View style={s.statusRow}>
               <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
-              <Text style={s.status}>{STATUS_LABELS[entry.status]}</Text>
+              <Text style={s.status}>{series && entry.status === 'completed' ? 'Série terminée' : STATUS_LABELS[entry.status]}</Text>
               <Pressable accessibilityRole="button" disabled={busy} onPress={remove} hitSlop={10}>
                 <Text style={s.remove}>Retirer</Text>
               </Pressable>
@@ -139,10 +145,19 @@ export default function TitleDetails() {
             </Pressable>
           )}
 
+          {series && entry && (entry.status === 'watchlist' || entry.status === 'watching') ? (
+            <StatusButton label="J’ai terminé cette série" busy={busy} onPress={markSeen} />
+          ) : null}
+          {entry?.status === 'dropped' || (series && entry?.status === 'completed') ? (
+            <StatusButton label={series ? 'Reprendre cette série' : 'Remettre dans ma watchlist'} busy={busy}
+              onPress={() => setStatus(series ? 'watching' : 'watchlist')} />
+          ) : null}
           {!isSeries(title) && !upcomingFilm && entry?.status !== 'completed' ? (
-            <Pressable style={[s.seenButton, busy && s.disabled]} accessibilityRole="button" disabled={busy} onPress={markSeen}>
-              <Text style={s.buttonText}>J’ai vu ce film</Text>
-            </Pressable>
+            <StatusButton label="J’ai vu ce film" busy={busy} onPress={markSeen} />
+          ) : null}
+
+          {entry && !upcomingFilm && (entry.status === 'watchlist' || entry.status === 'watching') ? (
+            <StatusButton label="Abandonner" quiet busy={busy} onPress={() => setStatus('dropped')} />
           ) : null}
 
           {isSeries(title) ? (
@@ -168,6 +183,14 @@ export default function TitleDetails() {
   );
 }
 
+function StatusButton({ label, busy, quiet, onPress }: { label: string; busy: boolean; quiet?: boolean; onPress: () => void }) {
+  return (
+    <Pressable style={[s.seenButton, quiet && s.quiet, busy && s.disabled]} accessibilityRole="button" disabled={busy} onPress={onPress}>
+      <Text style={s.buttonText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1 },
@@ -177,6 +200,7 @@ const s = StyleSheet.create({
   info: { color: colors.muted, fontSize: 15, textAlign: 'center', marginTop: 6, marginBottom: 18 },
   button: { backgroundColor: colors.accent, borderRadius: 14, padding: 16, alignItems: 'center', marginBottom: 14 },
   seenButton: { borderWidth: 1, borderColor: colors.accent, borderRadius: 14, padding: 15, alignItems: 'center', marginBottom: 14 },
+  quiet: { borderColor: colors.border },
   buttonText: { color: colors.text, fontSize: 16, fontWeight: '700' },
   disabled: { opacity: 0.6 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.border, marginBottom: 14 },
