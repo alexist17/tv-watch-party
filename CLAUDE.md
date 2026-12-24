@@ -118,7 +118,7 @@ En pause :
 
 - Cahier des charges complet : `docs/ARENA_SPEC.md`. Le lire avant tout travail sur les ligues, les défis ou les mini-jeux.
 - Catalogue de thèmes : `catalogue-themes.csv`. Ne charger aucun thème sans demande de l'utilisateur.
-- Phase 1 validée, en 5 étapes, une à la fois, avec essai sur téléphone entre chaque : 1. moteur de défis (08), 2. La Frise et « Lequel d'abord ? » (09), 3. ligues (10), 4. saisons (11), 5. classements (12).
+- Phase 1 validée, une étape à la fois, avec essai sur téléphone entre chaque : 1. moteur de défis (08), 2a. La Frise et « Lequel d'abord ? », sans image (09), 2b. images puis « Image floue » (10), 3. ligues (11), 4. saisons (12), 5. classements (13).
 - État : étape 1 écrite (`08_moteur_defis.sql`), à relire et lancer par l'utilisateur.
 
 Décisions prises avec l'utilisateur, en plus du cahier des charges :
@@ -132,10 +132,10 @@ Décisions prises avec l'utilisateur, en plus du cahier des charges :
 - Un thème sans films à classer (Friends, Prison Break) doit être combiné avec un thème qui en a.
 - Pas de « Qui a dit ça ? » (citations) ni de « Qui meurt ? » (spoil).
 - Deux membres qui se bloquent : « Joueur masqué », scores conservés. Invitation par code au début.
-- `catalogue-themes.csv` : ne plus jamais le commiter sans demander. Années 2020 à ajouter au chargement des thèmes.
+- `catalogue-themes.csv` : seulement sur le PC de l'utilisateur (dans `.gitignore`). Ne plus jamais l'ajouter à un commit. Années 2020 à ajouter au chargement des thèmes.
 - Le jeu ne doit jamais planter quand il manque des questions : écran calme « Pas de défi aujourd'hui, reviens demain ».
-- Images (étape 2, rien n'est codé) : champ optionnel, source + licence + auteur, interrupteur « active », validation par l'utilisateur seulement, stockage privé et liens signés, signalement, Wikimedia Commons au début, ni logo ni affiche officielle, avis juridique avant l'ouverture au public.
-- « Image floue » (format `flou`, étape 2, rien n'est codé côté serveur) : le téléphone ne reçoit jamais l'image nette avant l'heure ; 5 versions privées, chronomètre, pénalités et score au serveur ; entraînement séparé.
+- Images (étape 2b, rien n'est codé) : champ optionnel, source + licence + auteur, interrupteur « active », validation par l'utilisateur seulement, stockage privé et liens signés, signalement, Wikimedia Commons au début, ni logo ni affiche officielle, avis juridique avant l'ouverture au public.
+- « Image floue » (format `flou`, étape 2b, rien n'est codé côté serveur) : le téléphone ne reçoit jamais l'image nette avant l'heure ; 5 versions privées, chronomètre, pénalités et score au serveur ; entraînement séparé.
 
 Labo (démo) :
 

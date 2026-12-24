@@ -42,3 +42,6 @@ example
 /ios
 /android
 .env
+
+# Catalogue de thèmes : reste sur le PC
+/catalogue-themes.csv
