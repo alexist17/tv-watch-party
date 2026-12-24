@@ -99,10 +99,13 @@ test('ni badge ni XP, même avec 50 films ; un film marqué ensuite à la main c
 
 test('limites : 50 titres par action, 5 actions par heure, par personne', async () => {
   const many = await ids("title like 'Autre%'");
+  // La table des traces accepte le type « groupe » : aucune liste fermée sur "kind".
+  assert.deepEqual(await rows("select conname from pg_constraint where conrelid = 'public.rate_events'::regclass and contype = 'c'"), []);
   assert.deepEqual(await bulk(ALICE, many.slice(0, 51), 'watchlist'), { status: 'invalid' });
   for (let i = 0; i < 5; i++) assert.equal((await bulk(ALICE, [many[i]], 'watchlist')).status, 'ok');
   for (let i = 0; i < 3; i++) assert.deepEqual(await bulk(ALICE, [many[9]], 'watchlist'), { status: 'too_fast' });
   assert.equal((await list()).length, 5);
+  assert.deepEqual(await rows("select count(*)::int as n from public.rate_events where kind = 'groupe'"), [{ n: 5 }]);
   assert.equal((await bulk(BOB, [many[0]], 'watchlist')).status, 'ok');
   await db.exec("update public.rate_events set created_at = created_at - interval '61 minutes'");
   assert.equal((await bulk(ALICE, [many[9]], 'watchlist')).status, 'ok');

@@ -9,6 +9,7 @@
 // Demandes acceptées (méthode POST) :
 //   { "action": "home" }                                    les rangées de Découvrir (gardées 6 heures)
 //   { "action": "row", "type": "tv", "page": 2 }            la suite d'une rangée
+//   { "action": "for_you" }                                 « Pour toi » : d'après mes titres les mieux notés
 //   { "action": "popular", "page": 1 }
 //   { "action": "search", "query": "matrix", "page": 1 }    + les filtres ci-dessous, sauf sort
 //   { "action": "discover", "sort": "new", "type": "tv", "genre": "drama", "page": 1 }
@@ -84,6 +85,14 @@ const PERIODS = {
 const RANKING = 10; // "Populaire cette semaine"
 const CACHE_KEY = 'home:1'; // changer le numéro si la forme de la réponse change
 const CACHE_HOURS = 6;
+
+// « Pour toi »
+const LIKED_FROM = 8; // un titre « aimé » a au moins cette note, sur 10
+const LIKED_COUNT = 5; // titres aimés utilisés, les mieux notés d'abord
+const FOR_YOU_COUNT = 20; // titres proposés
+const FOR_YOU_CACHE_DAYS = 7;
+const MAX_RATED_EPISODES = 1000;
+
 const SEARCH_PAGES = 3; // pages TMDB lues d'un coup quand une recherche est filtrée
 
 const NEW_DAYS = 90; // "Nouveautés" : sorties des 3 derniers mois
@@ -139,6 +148,7 @@ type Filters = {
 };
 type HomeRequest = { action: 'home' };
 type RowRequest = { action: 'row'; type: (typeof ROWS)[number]; page: number };
+type ForYouRequest = { action: 'for_you' };
 type PopularRequest = { action: 'popular'; page: number };
 type SearchRequest = Filters & { action: 'search'; query: string; page: number };
 type DiscoverRequest = Filters & { action: 'discover'; sort: (typeof SORTS)[number]; page: number };
@@ -147,7 +157,7 @@ type SeriesRequest =
   | { action: 'episodes'; titleId: string; season: number };
 type PeopleRequest = { action: 'cast'; titleId: string } | { action: 'person'; personId: string };
 type CatalogRequest =
-  | HomeRequest | RowRequest | PopularRequest | SearchRequest | DiscoverRequest | SeriesRequest | PeopleRequest;
+  | HomeRequest | ForYouRequest | RowRequest | PopularRequest | SearchRequest | DiscoverRequest | SeriesRequest | PeopleRequest;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const UNAVAILABLE = 'Le catalogue est momentanément indisponible.';
@@ -188,7 +198,7 @@ function readRequest(body: unknown): CatalogRequest | null {
     return { action, titleId, season };
   }
 
-  if (action === 'home') return { action };
+  if (action === 'home' || action === 'for_you') return { action };
   if (!isIntegerBetween(page, 1, MAX_PAGE)) return null;
   if (action === 'popular') return { action, page };
 
@@ -259,27 +269,36 @@ function withKind(found: TmdbPage, kind: 'movie' | 'tv'): TmdbPage {
 // Le nombre d'appels à TMDB pour cette demande, au maximum.
 function tmdbCalls(request: CatalogRequest) {
   if (request.action === 'home') return 7;
+  if (request.action === 'for_you') return LIKED_COUNT;
   if (request.action === 'search') return isFiltered(request) ? SEARCH_PAGES : 1;
   if (request.action === 'row') return request.type === 'movie' || request.type === 'tv' ? 1 : 2;
   if (request.action === 'discover') return listQuestions(request).length;
   return 1;
 }
 
-// À appeler avant TMDB. Renvoie null si la demande est acceptée, sinon le refus.
-// L'identité vient de la connexion vérifiée, jamais de ce que l'app envoie.
-async function refusal(request: CatalogRequest, userId: string, db: SupabaseClient) {
-  const calls = tmdbCalls(request);
+type Answer = 'ok' | 'user' | 'app' | 'broken';
+
+// À appeler avant TMDB. L'identité vient de la connexion vérifiée, jamais de ce
+// que l'app envoie. "user" = cette personne va trop vite, "app" = plafond de
+// toute l'app, "broken" = le compteur ne répond pas (refusé aussi).
+async function askLimit(
+  request: CatalogRequest, userId: string, db: SupabaseClient, calls = tmdbCalls(request),
+): Promise<Answer> {
   const isSearch = request.action === 'search';
   const { data, error } = await db.rpc('catalog_allow', {
     p_user: userId,
-    p_kind: isSearch ? 'search' : 'browse',
+    p_kind: isSearch ? 'search' : request.action === 'for_you' ? 'for_you' : 'browse',
     p_cost: isSearch ? calls : 1, // une recherche filtrée compte pour 3
     p_calls: calls,
   });
-  if (data === 'ok') return null;
-  if (data === 'user') return fail(429, 'Tu vas un peu vite. Réessaie dans un instant.');
-  if (data === 'app') return fail(429, 'Il y a beaucoup de monde en ce moment. Réessaie dans un instant.');
+  if (data === 'ok' || data === 'user' || data === 'app') return data;
   console.error('Compteur en panne :', error?.code ?? data);
+  return 'broken';
+}
+
+function refuse(answer: Exclude<Answer, 'ok'>) {
+  if (answer === 'user') return fail(429, 'Tu vas un peu vite. Réessaie dans un instant.');
+  if (answer === 'app') return fail(429, 'Il y a beaucoup de monde en ce moment. Réessaie dans un instant.');
   return fail(503, UNAVAILABLE);
 }
 
@@ -444,8 +463,8 @@ async function home(request: HomeRequest, userId: string, token: string, db: Sup
   if (error) console.error('Cache illisible :', error.code);
   if (cached && Date.now() - Date.parse(cached.updated_at) < CACHE_HOURS * 3_600_000) return Response.json(cached.payload);
 
-  const refused = await refusal(request, userId, db);
-  if (refused) return cached ? Response.json(cached.payload) : refused;
+  const answer = await askLimit(request, userId, db);
+  if (answer !== 'ok') return cached ? Response.json(cached.payload) : refuse(answer);
 
   try {
     const payload = await buildHome(token, db);
@@ -458,6 +477,131 @@ async function home(request: HomeRequest, userId: string, token: string, db: Sup
     console.error('Rangées anciennes renvoyées :', failure instanceof Error ? failure.message : failure);
     return Response.json(cached.payload);
   }
+}
+
+// ---------- « Pour toi » ----------
+type Liked = { external_id: string; title: string; rating: number; date: string };
+type LikedTitle = { external_id: string; title: string };
+type StoredTitle = Awaited<ReturnType<typeof storeTitles>>[number];
+
+// Mes titres les mieux notés. "mine" a seulement les droits de la personne
+// connectée : la base refuse les notes privées des autres. Le filtre user_id
+// reste nécessaire, car certaines personnes partagent leur liste avec moi.
+async function likedTitles(userId: string, mine: SupabaseClient): Promise<Liked[]> {
+  const [films, episodes] = await Promise.all([
+    mine.from('watch_entries').select('rating, updated_at, titles!inner(external_id, title)')
+      .eq('user_id', userId).gte('rating', LIKED_FROM)
+      .order('rating', { ascending: false }).order('updated_at', { ascending: false }).limit(LIKED_COUNT),
+    // Une série n'a pas de note : on prend la moyenne de mes notes d'épisodes.
+    mine.from('episode_entries').select('rating, updated_at, episodes!inner(titles!inner(external_id, title))')
+      .eq('user_id', userId).not('rating', 'is', null)
+      .order('updated_at', { ascending: false }).limit(MAX_RATED_EPISODES),
+  ]);
+  const error = films.error ?? episodes.error;
+  if (error) throw new Error(`base de données, ${error.code} ${error.message}`);
+
+  const liked = new Map<string, Liked>();
+  const series = new Map<string, { title: string; date: string; ratings: number[] }>();
+  for (const row of episodes.data as unknown as { rating: number; updated_at: string; episodes: { titles: LikedTitle } }[]) {
+    const { external_id: id, title } = row.episodes.titles;
+    const found = series.get(id) ?? { title, date: row.updated_at, ratings: [] };
+    found.ratings.push(row.rating);
+    series.set(id, found);
+  }
+  for (const [id, { title, date, ratings }] of series) {
+    const rating = ratings.reduce((sum, value) => sum + value, 0) / ratings.length;
+    if (rating >= LIKED_FROM) liked.set(id, { external_id: id, title, rating, date });
+  }
+  for (const row of films.data as unknown as { rating: number; updated_at: string; titles: LikedTitle }[]) {
+    liked.set(row.titles.external_id, { ...row.titles, rating: row.rating, date: row.updated_at });
+  }
+  return [...liked.values()]
+    .filter(({ external_id: id }) => /^(movie|tv):\d+$/.test(id))
+    .sort((a, b) => b.rating - a.rating || (a.date < b.date ? 1 : -1))
+    .slice(0, LIKED_COUNT);
+}
+
+// Les titres que TMDB recommande pour chaque titre aimé. TMDB ne reçoit qu'un
+// numéro de film ou de série, jamais une identité. Le cache est commun à tout le
+// monde : il dit « pour ce film, voici les recommandations », jamais qui l'aime.
+async function recommendations(
+  request: ForYouRequest, liked: Liked[], userId: string, token: string, db: SupabaseClient,
+): Promise<Map<string, StoredTitle[]> | Exclude<Answer, 'ok'>> {
+  const keyOf = (id: string) => `reco:${id}`;
+  const { data, error } = await db.from('catalog_cache').select('key, payload, updated_at')
+    .in('key', liked.map(({ external_id: id }) => keyOf(id)));
+  if (error) console.error('Cache illisible :', error.code);
+  const known = new Map((data ?? []).map((row) => [row.key as string, row]));
+  const isFresh = (id: string) => {
+    const row = known.get(keyOf(id));
+    return row !== undefined && Date.now() - Date.parse(row.updated_at) < FOR_YOU_CACHE_DAYS * 86_400_000;
+  };
+  const missing = liked.filter(({ external_id: id }) => !isFresh(id));
+
+  // Compte même si tout est en cache : cette demande lit plusieurs tables.
+  const answer = await askLimit(request, userId, db, missing.length);
+  if (answer === 'user' || answer === 'broken') return answer;
+
+  const found = new Map(liked.flatMap(({ external_id: id }) => {
+    const row = known.get(keyOf(id));
+    return row ? [[id, row.payload as StoredTitle[]] as const] : [];
+  }));
+  // Plafond de l'app atteint : on se contente de ce qu'on a, même un peu ancien.
+  if (answer === 'app') return found.size > 0 ? found : answer;
+
+  const answers = await Promise.allSettled(missing.map(async ({ external_id: id }) => {
+    const [kind, number] = id.split(':') as ['movie' | 'tv', string];
+    const page = withKind(await askTmdb<TmdbPage>(`/${kind}/${number}/recommendations`, token), kind);
+    const items = (page.results ?? [])
+      .filter((item) => !item.genre_ids?.some((genre) => genre === GENRE_NEWS || genre === GENRE_TALK));
+    return { id, items };
+  }));
+  const received = answers.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+  const failed = answers.find((result) => result.status === 'rejected');
+  if (failed) {
+    console.error('Recommandations incomplètes :', failed.reason instanceof Error ? failed.reason.message : failed.reason);
+    if (received.length === 0 && found.size === 0) throw new Error('aucune recommandation reçue');
+  }
+  if (received.length === 0) return found;
+
+  const saved = await storeTitles(received.flatMap(({ items }) => items), db);
+  const byId = new Map(saved.map((title) => [title.external_id, title]));
+  for (const { id, items } of received) {
+    found.set(id, items.flatMap((item) => byId.get(`${item.media_type}:${item.id}`) ?? []));
+  }
+  const now = new Date().toISOString();
+  const cached = await db.from('catalog_cache')
+    .upsert(received.map(({ id }) => ({ key: keyOf(id), payload: found.get(id), updated_at: now })));
+  if (cached.error) console.error('Cache non enregistré :', cached.error.code);
+  return found;
+}
+
+async function forYou(request: ForYouRequest, userId: string, token: string, mine: SupabaseClient, db: SupabaseClient) {
+  const liked = await likedTitles(userId, mine);
+  // "rated" permet à l'app d'expliquer pourquoi la rangée est vide.
+  if (liked.length === 0) return Response.json({ rated: false, titles: [] });
+
+  const found = await recommendations(request, liked, userId, token, db);
+  if (typeof found === 'string') return refuse(found);
+
+  // Un titre de chaque liste à tour de rôle, pour ne pas voir que des suites du
+  // premier film. Un titre recommandé deux fois n'apparaît qu'une fois.
+  const titles = new Map<string, StoredTitle & { because: string }>();
+  const lists = liked.map(({ external_id: id, title }) => ({ because: title, list: found.get(id) ?? [] }));
+  for (let place = 0; lists.some(({ list }) => place < list.length); place++) {
+    for (const { because, list } of lists) {
+      const title = list[place];
+      if (title && !titles.has(title.id)) titles.set(title.id, { ...title, because });
+    }
+  }
+  if (titles.size === 0) return Response.json({ rated: true, titles: [] });
+
+  // Sans ce qui est déjà dans ma liste : à voir, en cours, vu ou abandonné.
+  const { data, error } = await mine.from('watch_entries').select('title_id')
+    .eq('user_id', userId).in('title_id', [...titles.keys()]);
+  if (error) throw new Error(`base de données, ${error.code} ${error.message}`);
+  for (const { title_id: id } of data) titles.delete(id);
+  return Response.json({ rated: true, titles: [...titles.values()].slice(0, FOR_YOU_COUNT) });
 }
 
 // Range des titres dans la base et les renvoie dans le même ordre.
@@ -621,11 +765,14 @@ export default {
     }
 
     try {
-      // supabaseAdmin a tous les droits : on ne l'utilise que pour le catalogue.
+      // supabaseAdmin a tous les droits : on ne l'utilise que pour le catalogue et
+      // les compteurs. Mes notes et ma liste se lisent avec mes propres droits.
       const db = ctx.supabaseAdmin as unknown as SupabaseClient;
+      const mine = ctx.supabase as unknown as SupabaseClient;
       if (request.action === 'home') return await home(request, userId, token, db);
-      const refused = await refusal(request, userId, db);
-      if (refused) return refused;
+      if (request.action === 'for_you') return await forYou(request, userId, token, mine, db);
+      const answer = await askLimit(request, userId, db);
+      if (answer !== 'ok') return refuse(answer);
       if (request.action === 'cast' || request.action === 'person') return await listPeople(request, token, db);
       if (request.action === 'seasons' || request.action === 'episodes') return await listSeries(request, token, db);
       const found = request.action === 'discover' ? await discoverTitles(request, token)

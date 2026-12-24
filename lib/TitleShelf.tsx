@@ -1,5 +1,6 @@
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CatalogPage, Title } from './catalog';
+import { MEDAL_OVERHANG } from './Medal';
 import { ShelfCard } from './ShelfCard';
 import { colors } from './theme';
 import { useTitlePages } from './useTitlePages';
@@ -33,7 +34,7 @@ export function TitleShelf({ heading, note, first, load, ranked, watchlist, onOp
         </View>
       ) : (
         <FlatList horizontal data={titles} extraData={watchlist} keyExtractor={(item) => item.id}
-          showsHorizontalScrollIndicator={false} style={s.list} contentContainerStyle={s.content}
+          showsHorizontalScrollIndicator={false} style={[s.list, ranked && s.rankedList]} contentContainerStyle={[s.content, ranked && s.rankedContent]}
           initialNumToRender={4} maxToRenderPerBatch={6} windowSize={5}
           getItemLayout={(_, index) => ({ length: WIDTH + GAP, offset: 20 + (WIDTH + GAP) * index, index })}
           onEndReached={loadMore} onEndReachedThreshold={1.5}
@@ -67,6 +68,9 @@ const s = StyleSheet.create({
   note: { color: colors.muted, fontSize: 13 },
   list: { marginHorizontal: -20, marginTop: 8 },
   content: { paddingHorizontal: 20 },
+  // La liste coupe ce qui dépasse : on garde la place des médailles au-dessus.
+  rankedList: { marginTop: 0 },
+  rankedContent: { paddingTop: MEDAL_OVERHANG.top + 4 },
   item: { width: WIDTH, marginRight: GAP },
   empty: { minHeight: 90, alignItems: 'center', justifyContent: 'center', gap: 8 },
   end: { width: 150, height: 174, alignItems: 'center', justifyContent: 'center', gap: 8 },

@@ -12,3 +12,7 @@ export function remember<T>(name: string, load: () => Promise<T>): Promise<T> {
   value.catch(() => cache.delete(name)); // une erreur n'est pas gardée
   return value;
 }
+
+export function forget(name: string) {
+  cache.delete(name);
+}

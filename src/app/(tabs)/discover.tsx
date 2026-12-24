@@ -91,7 +91,7 @@ function DiscoverView({ userId }: { userId: string }) {
       ) : query || filters.type !== 'all' ? (
         <TitleGrid key={JSON.stringify([query, filters])} query={query} filters={filters} watchlist={watchlist} onOpen={open} />
       ) : (
-        <DiscoverShelves filters={filters} watchlist={watchlist} onOpen={open} />
+        <DiscoverShelves userId={userId} filters={filters} watchlist={watchlist} onOpen={open} />
       )}
       <TmdbAttribution />
 

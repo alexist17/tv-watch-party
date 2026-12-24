@@ -7,6 +7,7 @@ import { colors } from './theme';
 type Props = {
   title: Title;
   info?: string; // remplace le type et l'année
+  infoLines?: number;
   size?: PosterSize;
   label?: string; // le texte lu par le lecteur d'écran
   checked?: boolean; // si présent, la carte devient une case à cocher
@@ -14,7 +15,7 @@ type Props = {
 };
 
 // L'affiche d'un titre avec son nom dessous.
-export function TitleCard({ title, info, size = 'w342', label, checked, onPress }: Props) {
+export function TitleCard({ title, info, infoLines = 1, size = 'w342', label, checked, onPress }: Props) {
   const choosing = checked !== undefined;
   return (
     <Pressable style={checked === false && s.off} accessibilityRole={choosing ? 'checkbox' : 'button'}
@@ -27,7 +28,7 @@ export function TitleCard({ title, info, size = 'w342', label, checked, onPress 
         </View>
       ) : null}
       <Text style={s.title} numberOfLines={2}>{title.title}</Text>
-      <Text style={s.info} numberOfLines={1}>
+      <Text style={s.info} numberOfLines={infoLines}>
         {info ?? [MEDIA_LABELS[title.media_type], yearOf(title)].filter(Boolean).join(' · ')}
       </Text>
     </Pressable>

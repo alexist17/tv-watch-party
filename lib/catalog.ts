@@ -1,6 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import type { DiscoverFilters, RowType } from './discoverFilters';
-import { remember } from './remember';
+import { forget, remember } from './remember';
 import { supabase } from './supabase';
 
 export type MediaType = 'movie' | 'tv' | 'anime' | 'documentary';
@@ -14,6 +14,7 @@ export type Title = {
   overview: string | null;
   poster_path: string | null;
   release_date: string | null;
+  because?: string; // « Pour toi » : le titre que j'ai aimé
 };
 
 export const TITLE_COLUMNS =
@@ -85,6 +86,16 @@ export function fetchDiscoverHome(): Promise<DiscoverHome> {
   });
 }
 
+export type ForYou = { rated: boolean; titles: Title[] }; // rated = j'ai déjà bien noté un titre
+
+// « Pour toi ». Gardé une heure, ou jusqu'à ma prochaine note.
+export function fetchForYou(userId: string) {
+  return remember(forYouKey(userId), () => invokeCatalog<ForYou>({ action: 'for_you' }));
+}
+
+const forYouKey = (userId: string) => `for-you:${userId}`;
+export const refreshForYou = (userId: string) => forget(forYouKey(userId));
+
 // La suite d'une rangée.
 export function fetchRow(type: RowType, page: number) {
   return invokeCatalog<CatalogPage>({ action: 'row', type, page });
@@ -119,6 +130,7 @@ export async function fetchEntry(userId: string, titleId: string): Promise<Watch
 type EntryChanges = { status?: WatchStatus; rating?: number | null; completed_at?: string };
 
 export async function saveEntry(userId: string, titleId: string, changes: EntryChanges): Promise<WatchEntry> {
+  refreshForYou(userId); // une note ou un ajout change « Pour toi »
   const update = () =>
     supabase
       .from('watch_entries')

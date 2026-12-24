@@ -22,7 +22,7 @@ En place :
 - Discussions par film et par épisode : commentaires, réponses, réactions, tri, signalement, blocage
 - Jouer : quiz du jour, affiché « Défi du jour » (testé sur téléphone par l'utilisateur)
 - Profil : premières stats, « Ma liste » (4 statuts), « Mon historique » ; aperçu sur l'Accueil (testé sur téléphone)
-- Base : fichiers SQL 01 à 09, 09b, 09d, 09e et 09f appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
+- Base : fichiers SQL 01 à 09, 09b à 09h appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
 - Fonction serveur `catalog` déployée le 24/12/2026 (fiche acteur + tendances), avec « Verify JWT » activé. Connexions anonymes désactivées
 - Code sur GitHub (dépôt privé)
 
@@ -40,7 +40,6 @@ Obligatoire avant le lancement public :
 
 - Licence commerciale TMDB (sales@themoviedb.org), avec un accord écrit pour « Pour toi » et pour toute IA future : leurs conditions interdisent d'utiliser leurs données avec une application d'IA
 - Rafraîchir ou effacer les données TMDB de plus de 6 mois (`titles`, `episodes`, `people`). Seul `catalog_cache` se nettoie tout seul (09g). Tâche à coder, SQL à relire
-- Limite du nombre de demandes par utilisateur (09g : écrit, pas encore appliqué)
 - Mot de passe oublié
 - Suppression de compte
 - Politique de confidentialité. Y écrire que TMDB voit l'adresse IP du téléphone, car les affiches se chargent directement depuis ses serveurs
@@ -84,13 +83,10 @@ En pause :
   - `07_quiz_du_jour.sql` (l'utilisateur confirme que le quiz marche). Ne plus le relancer après le 08 : il rouvrirait l'ancien quiz.
   - `08_moteur_defis.sql` (confirmé par l'utilisateur). Ne plus le relancer après le 09 : il remettrait l'ancien tirage du quiz.
   - `09_quiz_dix_questions.sql` (confirmé par l'utilisateur, 8 OK)
-  - `09b_confidentialite.sql`, `09d_badges.sql`, `09e_limite_badges.sql` (confirmés par l'utilisateur). Si le 09d est relancé, relancer le 09e puis le 09c juste après.
-  - `09f_cache_catalogue.sql` (confirmé par l'utilisateur, 3 OK)
+  - `09b_confidentialite.sql`, `09d_badges.sql`, `09e_limite_badges.sql` (confirmés par l'utilisateur).
+  - `09f_cache_catalogue.sql`, `09c_acteurs.sql`, `09g_limite_catalogue.sql`, `09h_paliers.sql` (confirmés par l'utilisateur : 3, 8, 7 et 10 OK). Ne plus jamais relancer 09c, 09d, 09e.
 - **L'ordre de lancement et ce qu'il ne faut jamais relancer : `supabase/README_ordre_de_lancement.md`.** À mettre à jour à chaque nouveau fichier ou lancement, avec `supabase/tests/migrations.mjs`.
-- `09c_acteurs.sql` : écrit et testé, PAS ENCORE appliqué (relecture par l'utilisateur en cours). Sans lui, la distribution reste cachée dans l'app.
-- `09g_limite_catalogue.sql` : écrit et testé, PAS ENCORE appliqué. À lancer AVANT de redéployer `catalog` : sans lui, la nouvelle version refuse tout.
-- `09h_paliers.sql` : écrit et testé, PAS ENCORE appliqué. Après le 09c et le 09g. Ensuite, ne plus relancer 09c, 09d, 09e.
-- `09i` : réservé aux parcours, pas encore écrit.
+- Prochains, pas encore écrits : `09i` (pseudo, suppression de compte, plafond des acteurs favoris), `09j` (ligues simples), `09k` (parcours).
 - `10_frise.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09, quand ses écrans seront prêts dans l'app.
 - Prochain fichier à créer ensuite : `11_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
@@ -142,20 +138,28 @@ En pause :
 
 Coupe pour la bêta, validée le 24/12/2026 :
 
-1. `catalog` (déployée), puis 09c.
-2. Limite par utilisateur (09g), « Pour toi » et enregistrement des genres : un seul redéploiement de `catalog`.
-3. Badges à paliers avec Classique et Fidèle (09h).
-4. Parcours (09i) : Marvel seul (films du MCU). DC (univers partagé depuis 2013) et Disney (classiques d'animation, sans Pixar) quand l'utilisateur aura validé Marvel. Claude ne valide jamais une liste.
-5. Mot de passe oublié et suppression de compte.
-
-Les ligues doivent être dans la bêta, pour les proches : place et version à valider, ne pas les coder avant. La Frise (10) passe après, puis 11 images et Image floue, 12 ligues, 13 saisons, 14 classements.
+1. « Pour toi », limites, genres et tranches d'années : codés, un seul redéploiement de `catalog` après relecture. SQL 09c, 09g et 09h déjà lancés.
+2. Mot de passe oublié, suppression de compte, choix du pseudo (09i).
+3. Ligues simples (09j).
+4. Parcours (09k) : Marvel seul (films du MCU). DC (univers partagé depuis 2013) et Disney (classiques d'animation, sans Pixar) quand l'utilisateur aura validé Marvel. Claude ne valide jamais une liste. Brouillon Marvel à préparer plus tôt.
+5. La Frise (10), puis 11 images et Image floue, puis les ligues complètes.
 
 « Pour toi » : rangée dans Découvrir, gratuite, sans IA (ne jamais écrire « IA » dans l'app). Recommandations TMDB à partir des titres les mieux notés, avec « parce que tu as aimé X ».
+
+### Compte et ligues simples (décidé, rien n'est codé : montrer le SQL et le code avant)
+
+- Pseudo : unique sans tenir compte des majuscules, 3 à 20 caractères (lettres, chiffres, _ et -), mots réservés, filtre d'insultes au serveur, changements limités. Le nom réel n'apparaît jamais dans un classement.
+- Mot de passe oublié : lien par e-mail, même message que le compte existe ou non, limite de débit. Suppression de compte dans l'app : efface toutes les données, avec confirmation.
+- Ligue simple : privée, admin, invitation par code ou lien à durée limitée, plafond de membres. Tout le monde joue le défi du jour commun. Saison d'environ 3 semaines, points par place, jours gagnés, graphique, podium, série de la ligue, historique par jour.
+- Chat : texte et emojis seulement, signaler, bloquer, suppression par l'admin, filtre, limite de débit.
+- Colonne de thème facultative dès maintenant. Classement France/monde : prévu, pas codé, participation volontaire, pseudo seulement.
+- L'app n'écrit jamais un score. Pas de rattrapage, pas d'avantage payant. Aucun design, texte, nom ou icône copié d'une autre app.
+- Podium en faux 3D, ambiance cinéma. Couleurs provisoires dans un seul fichier.
 
 ### Fiche acteur et tendances (codées)
 
 - Fiche acteur : 50 titres par action, 5 actions par heure, aucun XP, un seul résumé d'activité, pas de noms de personnages, attribution TMDB, « Acteur préféré » privé par défaut (table dans le 09c).
-- « Populaire cette semaine », dans Découvrir, avec « d'après l'intérêt des utilisateurs de TMDB ». Jamais « les plus regardés ». Médailles 1-2-3 avec numéro visible et texte alternatif, puis numéros jusqu'à 10, cache serveur, aucune pub. La doc TMDB propose jour ou semaine, sans filtre par pays, et ne dit pas si c'est mondial : ne pas l'affirmer.
+- « Populaire cette semaine », dans Découvrir, avec « d'après l'intérêt des utilisateurs de TMDB ». Jamais « les plus regardés ». Médailles 1-2-3 : même forme, seuls la couleur et le chiffre changent, position réglable avec `MEDAL_OVERHANG` dans `lib/Medal.tsx`, texte alternatif, puis numéros jusqu'à 10, cache serveur, aucune pub. La doc TMDB propose jour ou semaine, sans filtre par pays, et ne dit pas si c'est mondial : ne pas l'affirmer.
 - Plus tard : « Hype ou déception » (ne pas le dire unique), heures/genres/calendrier, « Ce soir, j'ai 45 minutes », carte de spectateur, collections Oscars et Palme d'or (listes validées à la main), prédictions puis chat.
 
 ### Badges (choix validés, fichiers 09d puis 09h)

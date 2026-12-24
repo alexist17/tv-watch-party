@@ -1,4 +1,4 @@
-import { invokeCatalog } from './catalog';
+import { invokeCatalog, refreshForYou } from './catalog';
 import type { Position } from './nextEpisode';
 import { supabase } from './supabase';
 
@@ -119,6 +119,7 @@ export async function fetchWatchedBySeason(titleId: string): Promise<Map<number,
 
 // Une note vide (null) = épisode vu, mais pas noté.
 export async function saveEpisode(userId: string, episodeId: string, rating: number | null) {
+  refreshForYou(userId);
   const update = () =>
     supabase.from('episode_entries').update({ rating }).eq('user_id', userId).eq('episode_id', episodeId)
       .select('episode_id');
