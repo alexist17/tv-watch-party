@@ -22,7 +22,8 @@ En place :
 - Discussions par film et par épisode : commentaires, réponses, réactions, tri, signalement, blocage
 - Jouer : quiz du jour, affiché « Défi du jour » (testé sur téléphone par l'utilisateur)
 - Profil : premières stats, « Ma liste » (4 statuts), « Mon historique » ; aperçu sur l'Accueil (testé sur téléphone)
-- Base : fichiers SQL 01 à 09, 09b à 09h appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
+- Base : fichiers SQL 01 à 09, 09b à 09i appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
+- Compte : pseudo et suppression de compte testés sur téléphone par l'utilisateur (`delete-account` déployée)
 - Fonction serveur `catalog` déployée le 24/12/2026 (fiche acteur + tendances), avec « Verify JWT » activé. Connexions anonymes désactivées
 - Code sur GitHub (dépôt privé)
 
@@ -40,14 +41,14 @@ Obligatoire avant le lancement public :
 
 - Licence commerciale TMDB (sales@themoviedb.org), avec un accord écrit pour « Pour toi » et pour toute IA future : leurs conditions interdisent d'utiliser leurs données avec une application d'IA
 - Rafraîchir ou effacer les données TMDB de plus de 6 mois (`titles`, `episodes`, `people`). Seul `catalog_cache` se nettoie tout seul (09g). Tâche à coder, SQL à relire
-- Mot de passe oublié
-- Suppression de compte
+- Mot de passe oublié : écrans codés (`forgot.tsx`, `lib/passwordReset.ts`), réglages d'e-mails à faire par l'utilisateur (`docs/reglages_emails.md`)
+- Suppression d'un compte sans mot de passe (Apple, Google)
 - Politique de confidentialité. Y écrire que TMDB voit l'adresse IP du téléphone, car les affiches se chargent directement depuis ses serveurs
 - Environ 300 questions de quiz validées (30 jours sans répétition, à 10 par jour)
 
 Obligatoire avant le lancement américain :
 
-- Changement de jour du quiz et de la série : il suit l'heure UTC, donc nouveau quiz à 1 h en France et 19 h à New York l'hiver (2 h et 20 h l'été). À corriger.
+- Le jour du défi et de la série suit l'heure de Paris à partir du 09j, calculé seulement dans `arena_day()`. À rendre dépendant du fuseau de la ligue ou du joueur.
 
 En pause :
 
@@ -86,9 +87,10 @@ En pause :
   - `09b_confidentialite.sql`, `09d_badges.sql`, `09e_limite_badges.sql` (confirmés par l'utilisateur).
   - `09f_cache_catalogue.sql`, `09c_acteurs.sql`, `09g_limite_catalogue.sql`, `09h_paliers.sql` (confirmés par l'utilisateur : 3, 8, 7 et 10 OK). Ne plus jamais relancer 09c, 09d, 09e.
 - **L'ordre de lancement et ce qu'il ne faut jamais relancer : `supabase/README_ordre_de_lancement.md`.** À mettre à jour à chaque nouveau fichier ou lancement, avec `supabase/tests/migrations.mjs`.
-- `09i_compte.sql` (pseudo, suppression de compte, plafond des acteurs favoris) : écrit et testé, PAS ENCORE lancé. Ensuite, déployer `supabase/functions/delete-account` (Verify JWT activé). Tant que le 09i n'est pas lancé, l'app cache les boutons du compte (`ready` dans `lib/account.ts`).
-- Prochains, pas encore écrits : `09j` (ligues simples), `09k` (parcours).
-- `10_frise.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09, quand ses écrans seront prêts dans l'app.
+- `09i_compte.sql` (confirmé par l'utilisateur, 9 OK). Ne plus le relancer après le 09j.
+- Écrits et testés, PAS ENCORE lancés, à relire par l'utilisateur, dans cet ordre : `09ia_corrections_compte.sql` (4 OK), `09j_ligues.sql` (8 OK), `09k_parcours.sql` (6 OK, puis redéployer `catalog` aussitôt), `content/parcours_marvel_01.sql` (brouillons).
+- Photo de profil : seulement une clé de la table `avatars` (vide), jamais un lien. Le jour où les gens envoient des photos, `delete-account` doit d'abord effacer leurs fichiers.
+- `10_frise.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09j, quand ses écrans seront prêts dans l'app.
 - Prochain fichier à créer ensuite : `11_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
 
@@ -96,8 +98,8 @@ En pause :
 
 - Fonction serveur `supabase/functions/catalog`, déployée dans Supabase avec « Verify JWT » activé (à laisser activé). Après une modification, l'utilisateur la relit et la redéploie lui-même (`npx supabase functions deploy catalog --remote=<projet> --use-api`, jamais avec `--no-verify-jwt`). Grouper les changements : un seul redéploiement pour les tranches d'années, la limite, les genres et « Pour toi ».
 - Limites (09g) : table `catalog_limits`, réglable à la main. Si le compteur est en panne, `catalog` refuse. Les rangées en cache ne comptent pas.
-- `catalog` avec « Pour toi » : redéployée et testée sur téléphone par l'utilisateur. Prochain changement, un seul redéploiement avec les Parcours : retirer `year` (accord donné), compter la limite de « Pour toi » avant de lire mes notes (une seule fois par demande), remplir une table « acteur, titre » pour contrôler la filmographie dans `bulk_track`. Le fil d'activité n'utilise pas les résumés avant.
-- « Pour toi » avec les titres vus sans note et les acteurs favoris : proposition faite, ne pas coder sans accord.
+- `catalog` avec « Pour toi » : redéployée et testée sur téléphone par l'utilisateur. Prochaine version ÉCRITE et testée, pas encore déployée : `year` retiré, limite de « Pour toi » comptée une fois avant de lire mes notes (5 appels réservés), table `person_titles`, action `journey`. Les écrans des Parcours restent à faire. Le fil d'activité n'utilise pas les résumés avant.
+- « Pour toi » élargi (validé) : 5 points de départ au maximum, dans l'ordre : titres notés 8 ou plus, 2 acteurs préférés, titres vus sans note (série : 3 épisodes vus). Jamais une série abandonnée ou mal notée.
 - Le jeton TMDB est dans les secrets Supabase (`TMDB_READ_TOKEN`), jamais dans l'app, `.env` ou Git.
 
 ### Épisodes et commentaires (choix validés)
@@ -148,14 +150,16 @@ Coupe pour la bêta, validée le 24/12/2026 :
 
 « Pour toi » : rangée dans Découvrir, gratuite, sans IA (ne jamais écrire « IA » dans l'app). Recommandations TMDB à partir des titres les mieux notés, avec « parce que tu as aimé X ».
 
-### Compte et ligues simples (décidé, rien n'est codé : montrer le SQL et le code avant)
+### Compte et ligues simples (compte en place ; ligues : SQL 09j écrit, écrans à faire)
 
 - Pseudo : unique sans tenir compte des majuscules, 3 à 20 caractères (lettres, chiffres, _ et -), mots réservés, filtre d'insultes au serveur, changements limités. Le nom réel n'apparaît jamais dans un classement.
-- Mot de passe oublié : lien par e-mail, même message que le compte existe ou non, limite de débit. Suppression de compte dans l'app : efface toutes les données, avec confirmation.
+- Mot de passe oublié : code à 6 chiffres par e-mail, même message que le compte existe ou non, limite de débit. Suppression de compte dans l'app : efface toutes les données, avec confirmation.
 - Ligue simple : privée, admin, invitation par code ou lien à durée limitée, plafond de membres. Tout le monde joue le défi du jour commun. Saison d'environ 3 semaines, points par place, jours gagnés, graphique, podium, série de la ligue, historique par jour.
 - Chat : un chat par JOUR (par jeu), pas un chat par ligue. Messages et scores du jour cachés tant que je n'ai pas joué ce jour-là ; les jours passés restent lisibles.
 - Chiffres validés : pseudo tous les 30 jours, 50 acteurs favoris, 20 membres par ligue, 5 ligues par personne, invitation 7 jours, points 100, 85, 70, 55, 40, 30, 20, 10 puis 5 (0 sans jouer), série si au moins 2 membres jouent, messages de 300 caractères sans liens, 5 par minute. Les 2 plus mauvais jours ne comptent pas, avec une explication à l'écran.
 - L'admin peut retirer un membre (retour seulement avec une nouvelle invitation) et supprimer la ligue. Compte supprimé : l'admin passe au plus ancien membre, messages supprimés, résultats et podiums anonymisés. Les personnes bloquées ne voient pas leurs messages entre elles. Égalité = même rang, départage au temps. Aucun XP. Jour de la ligue = jour du défi commun (Europe/Paris).
+- Chat : rafraîchi toutes les 15 s, seulement s'il est ouvert et l'app au premier plan. 10 appels par minute, 50 nouveaux messages au plus par appel. Messages effacés 30 jours après la fin de la saison, la copie d'un message signalé reste jusqu'au traitement.
+- Écrans des ligues : écrire dans l'écran de suppression du compte que les messages partent, que les résultats restent sans nom et que l'admin est remplacé.
 - Chat : texte et emojis seulement, signaler, bloquer, suppression par l'admin, filtre, limite de débit.
 - Colonne de thème facultative dès maintenant. Classement France/monde : prévu, pas codé, participation volontaire, pseudo seulement.
 - L'app n'écrit jamais un score. Pas de rattrapage, pas d'avantage payant. Aucun design, texte, nom ou icône copié d'une autre app.
@@ -212,7 +216,7 @@ Moteur de défis :
 - Côté app : `lib/arena`. Ajouter un jeu = son fichier + une ligne dans `games.ts`.
 - Les fonctions internes commencent par `arena_` et sont interdites à l'app.
 - Anciennes tables du quiz (`daily_questions`, `quiz_answers`) : gardées jusqu'à ce que l'utilisateur ait testé sur son téléphone et donné son accord pour les supprimer.
-- Le jour du défi suit l'heure UTC : à rendre dépendant du fuseau du joueur avant d'ouvrir aux États-Unis.
+- Le jour du défi vient seulement de `arena_day()` (heure de Paris, 09j). Ne jamais le recalculer ailleurs.
 
 ## Vérification
 

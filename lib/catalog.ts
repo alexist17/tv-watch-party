@@ -14,7 +14,8 @@ export type Title = {
   overview: string | null;
   poster_path: string | null;
   release_date: string | null;
-  because?: string; // « Pour toi » : le titre que j'ai aimé
+  because?: string; // « Pour toi » : le titre ou l'acteur à l'origine de l'idée
+  reason?: 'liked' | 'actor' | 'seen';
 };
 
 export const TITLE_COLUMNS =
@@ -86,7 +87,7 @@ export function fetchDiscoverHome(): Promise<DiscoverHome> {
   });
 }
 
-export type ForYou = { rated: boolean; titles: Title[] }; // rated = j'ai déjà bien noté un titre
+export type ForYou = { rated: boolean; titles: Title[] }; // rated = le serveur a de quoi proposer des idées
 
 // « Pour toi ». Gardé une heure, ou jusqu'à ma prochaine note.
 export function fetchForYou(userId: string) {

@@ -9,7 +9,7 @@
 // Demandes acceptées (méthode POST) :
 //   { "action": "home" }                                    les rangées de Découvrir (gardées 6 heures)
 //   { "action": "row", "type": "tv", "page": 2 }            la suite d'une rangée
-//   { "action": "for_you" }                                 « Pour toi » : d'après mes titres les mieux notés
+//   { "action": "for_you" }                                 « Pour toi » : d'après mes notes, mes acteurs préférés et ce que j'ai vu
 //   { "action": "popular", "page": 1 }
 //   { "action": "search", "query": "matrix", "page": 1 }    + les filtres ci-dessous, sauf sort
 //   { "action": "discover", "sort": "new", "type": "tv", "genre": "drama", "page": 1 }
@@ -17,13 +17,13 @@
 //       type       : all, movie, tv, anime, documentary
 //       genre      : une clé de la liste GENRES, ou null
 //       period     : une clé de la liste PERIODS, ou null
-//       year       : une année, ou null (ancien filtre : à retirer quand plus aucune app ne l'envoie)
 //       min_rating : note TMDB minimale, de 1 à 9, ou null
 //       language   : une langue de la liste LANGUAGES, ou null
 //   { "action": "seasons", "title_id": "..." }                      liste des saisons
 //   { "action": "episodes", "title_id": "...", "season_number": 1 }  épisodes d'une saison
 //   { "action": "cast", "title_id": "..." }                         acteurs principaux d'un titre
 //   { "action": "person", "person_id": "..." }                      un acteur et sa filmographie
+//   { "action": "journey", "journey_id": "marvel" }                  charge les films d'un Parcours
 //
 // Chaque personne a un nombre limité de demandes, et l'app entière aussi
 // (fichier SQL 09g). Si le compteur ne répond pas, la demande est refusée.
@@ -88,10 +88,15 @@ const CACHE_HOURS = 6;
 
 // « Pour toi »
 const LIKED_FROM = 8; // un titre « aimé » a au moins cette note, sur 10
-const LIKED_COUNT = 5; // titres aimés utilisés, les mieux notés d'abord
+const DISLIKED_UP_TO = 5; // une série dont mes notes ne dépassent pas cette moyenne n'inspire rien
+const SOURCE_COUNT = 5; // points de départ, donc appels à TMDB, au maximum
+const MAX_ACTORS = 2;
+const MIN_SEEN_EPISODES = 3; // avant, une série vue ne compte pas
 const FOR_YOU_COUNT = 20; // titres proposés
 const FOR_YOU_CACHE_DAYS = 7;
-const MAX_RATED_EPISODES = 1000;
+const MAX_EPISODES = 1000;
+
+const JOURNEY_BATCH = 10; // films d'un Parcours chargés par demande
 
 const SEARCH_PAGES = 3; // pages TMDB lues d'un coup quand une recherche est filtrée
 
@@ -142,13 +147,13 @@ type Filters = {
   type: (typeof TYPES)[number];
   genre: keyof typeof GENRES | null;
   period: keyof typeof PERIODS | null;
-  year: number | null;
   minRating: number | null;
   language: (typeof LANGUAGES)[number] | null;
 };
 type HomeRequest = { action: 'home' };
 type RowRequest = { action: 'row'; type: (typeof ROWS)[number]; page: number };
 type ForYouRequest = { action: 'for_you' };
+type JourneyRequest = { action: 'journey'; journeyId: string };
 type PopularRequest = { action: 'popular'; page: number };
 type SearchRequest = Filters & { action: 'search'; query: string; page: number };
 type DiscoverRequest = Filters & { action: 'discover'; sort: (typeof SORTS)[number]; page: number };
@@ -157,9 +162,10 @@ type SeriesRequest =
   | { action: 'episodes'; titleId: string; season: number };
 type PeopleRequest = { action: 'cast'; titleId: string } | { action: 'person'; personId: string };
 type CatalogRequest =
-  | HomeRequest | ForYouRequest | RowRequest | PopularRequest | SearchRequest | DiscoverRequest | SeriesRequest | PeopleRequest;
+  | HomeRequest | ForYouRequest | JourneyRequest | RowRequest | PopularRequest | SearchRequest | DiscoverRequest | SeriesRequest | PeopleRequest;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const JOURNEY_ID = /^[a-z0-9_]{2,30}$/;
 const UNAVAILABLE = 'Le catalogue est momentanément indisponible.';
 
 function fail(status: number, message: string) {
@@ -172,24 +178,27 @@ function isIntegerBetween(value: unknown, min: number, max: number): value is nu
 
 // Les filtres : chaque valeur doit être dans une liste ou entre deux bornes.
 function readFilters(body: Record<string, unknown>): Filters | null {
-  const { type = 'all', genre = null, period = null, year = null, min_rating: minRating = null, language = null } = body;
+  const { type = 'all', genre = null, period = null, min_rating: minRating = null, language = null } = body;
   if (!TYPES.includes(type as Filters['type'])) return null;
   if (genre !== null && (typeof genre !== 'string' || !Object.hasOwn(GENRES, genre))) return null;
   if (period !== null && (typeof period !== 'string' || !Object.hasOwn(PERIODS, period))) return null;
-  if (year !== null && !isIntegerBetween(year, FIRST_YEAR, new Date().getUTCFullYear() + 10)) return null;
   if (minRating !== null && !isIntegerBetween(minRating, 1, 9)) return null;
   if (language !== null && !LANGUAGES.includes(language as (typeof LANGUAGES)[number])) return null;
-  return { type, genre, period, year, minRating, language } as Filters;
+  return { type, genre, period, minRating, language } as Filters;
 }
 
 // Contrôle ce que l'app envoie. Renvoie null si la demande est incorrecte.
 // Rien d'autre que ces demandes n'est accepté, et aucune adresse n'est lue.
 function readRequest(body: unknown): CatalogRequest | null {
   if (typeof body !== 'object' || body === null) return null;
-  const { action, query, page = 1, title_id: titleId, season_number: season, person_id: personId } = body as Record<string, unknown>;
+  const { action, query, page = 1, title_id: titleId, season_number: season } = body as Record<string, unknown>;
+  const { person_id: personId, journey_id: journeyId } = body as Record<string, unknown>;
 
   if (action === 'person') {
     return typeof personId === 'string' && UUID.test(personId) ? { action, personId } : null;
+  }
+  if (action === 'journey') {
+    return typeof journeyId === 'string' && JOURNEY_ID.test(journeyId) ? { action, journeyId } : null;
   }
   if (action === 'seasons' || action === 'episodes' || action === 'cast') {
     if (typeof titleId !== 'string' || !UUID.test(titleId)) return null;
@@ -234,6 +243,10 @@ async function askTmdb<T>(path: string, token: string, params: Record<string, st
 
 // TMDB n'a pas de catégorie "anime" : on s'en approche avec l'animation du Japon.
 // Pour un film, TMDB ne donne que la langue dans ses listes, pas le pays.
+function isTalk(item: TmdbItem) {
+  return item.genre_ids?.some((id) => id === GENRE_NEWS || id === GENRE_TALK) ?? false;
+}
+
 function mediaTypeOf(item: TmdbItem) {
   const genres = item.genre_ids ?? [];
   if (genres.includes(GENRE_DOCUMENTARY)) return 'documentary';
@@ -269,7 +282,7 @@ function withKind(found: TmdbPage, kind: 'movie' | 'tv'): TmdbPage {
 // Le nombre d'appels à TMDB pour cette demande, au maximum.
 function tmdbCalls(request: CatalogRequest) {
   if (request.action === 'home') return 7;
-  if (request.action === 'for_you') return LIKED_COUNT;
+  if (request.action === 'for_you') return SOURCE_COUNT;
   if (request.action === 'search') return isFiltered(request) ? SEARCH_PAGES : 1;
   if (request.action === 'row') return request.type === 'movie' || request.type === 'tv' ? 1 : 2;
   if (request.action === 'discover') return listQuestions(request).length;
@@ -309,13 +322,12 @@ async function trending(kind: 'all' | 'movie' | 'tv', page: number, token: strin
 }
 
 // ---------- Recherche ----------
-// TMDB ne sait pas filtrer une recherche, sauf par année pour les films ou les
-// séries. On filtre donc nous-mêmes les résultats reçus.
-function isFiltered({ type, genre, period, year, minRating, language }: Filters) {
-  return type !== 'all' || Boolean(genre || period || year || minRating || language);
+// TMDB ne sait pas filtrer une recherche : on filtre nous-mêmes les résultats reçus.
+function isFiltered({ type, genre, period, minRating, language }: Filters) {
+  return type !== 'all' || Boolean(genre || period || minRating || language);
 }
 
-function matches(item: TmdbItem, { type, genre, period, year, minRating, language }: Filters) {
+function matches(item: TmdbItem, { type, genre, period, minRating, language }: Filters) {
   const kind = item.media_type;
   if (kind !== 'movie' && kind !== 'tv') return false;
   if (type === 'movie' || type === 'tv') {
@@ -326,7 +338,6 @@ function matches(item: TmdbItem, { type, genre, period, year, minRating, languag
     if (!item.genre_ids?.some((id) => ids.includes(id))) return false;
   }
   const date = item.release_date || item.first_air_date || '';
-  if (year && !date.startsWith(String(year))) return false;
   if (period) {
     const [from, to] = PERIODS[period]();
     if (date < from || date > to) return false; // un titre sans date est refusé
@@ -336,12 +347,11 @@ function matches(item: TmdbItem, { type, genre, period, year, minRating, languag
 }
 
 async function searchTitles(request: SearchRequest, token: string): Promise<TmdbPage> {
-  const { type, year, query, page } = request;
+  const { type, query, page } = request;
   const kind = type === 'movie' || type === 'tv' ? type : null;
   const ask = async (tmdbPage: number) => {
     const params: Record<string, string> = { page: String(tmdbPage), query, include_adult: 'false' };
     if (!kind) return await askTmdb<TmdbPage>('/search/multi', token, params);
-    if (year) params[kind === 'movie' ? 'primary_release_year' : 'first_air_date_year'] = String(year);
     return withKind(await askTmdb<TmdbPage>(`/search/${kind}`, token, params), kind);
   };
   if (!isFiltered(request)) return await ask(page);
@@ -397,7 +407,7 @@ function listQuestions(request: DiscoverRequest) {
 }
 
 async function discoverTitles(request: DiscoverRequest, token: string): Promise<TmdbPage> {
-  const { sort, type, year, minRating, language, page } = request;
+  const { sort, type, minRating, language, page } = request;
   const dates = datesOf(request);
   const pages = await Promise.all(listQuestions(request).map(async ({ kind, withGenres }) => {
     const date = kind === 'movie' ? 'primary_release_date' : 'first_air_date';
@@ -409,7 +419,6 @@ async function discoverTitles(request: DiscoverRequest, token: string): Promise<
     if (withGenres) params.with_genres = withGenres;
     if (type === 'anime') params.with_origin_country = 'JP';
     if (language) params.with_original_language = language;
-    if (year) params[kind === 'movie' ? 'primary_release_year' : 'first_air_date_year'] = String(year);
     if (minRating) params['vote_average.gte'] = String(minRating);
     if (sort === 'top' || minRating) {
       params['vote_count.gte'] = String(sort === 'top' && type !== 'documentary' ? MIN_VOTES : MIN_VOTES_DOCUMENTARY);
@@ -424,7 +433,7 @@ async function discoverTitles(request: DiscoverRequest, token: string): Promise<
     results: pages
       .flatMap((found) => found.results ?? [])
       // Les journaux et les talk-shows quotidiens rempliraient la liste.
-      .filter((item) => !item.genre_ids?.some((id) => id === GENRE_NEWS || id === GENRE_TALK))
+      .filter((item) => !isTalk(item))
       .sort((a, b) => score(b) - score(a)),
   };
 }
@@ -435,7 +444,7 @@ async function discoverTitles(request: DiscoverRequest, token: string): Promise<
 function rowTitles(type: RowRequest['type'], page: number, token: string): Promise<TmdbPage> {
   if (type === 'movie' || type === 'tv') return trending(type, page, token);
   return discoverTitles(
-    { action: 'discover', sort: 'popular', type, genre: null, period: null, year: null, minRating: null, language: null, page }, token);
+    { action: 'discover', sort: 'popular', type, genre: null, period: null, minRating: null, language: null, page }, token);
 }
 
 async function buildHome(token: string, db: SupabaseClient) {
@@ -480,81 +489,112 @@ async function home(request: HomeRequest, userId: string, token: string, db: Sup
 }
 
 // ---------- « Pour toi » ----------
-type Liked = { external_id: string; title: string; rating: number; date: string };
-type LikedTitle = { external_id: string; title: string };
 type StoredTitle = Awaited<ReturnType<typeof storeTitles>>[number];
+type MyTitle = { external_id: string; title: string };
+// Un point de départ. "id" est un numéro public : movie:603, tv:1396 ou person:31.
+type Source = { id: string; because: string; reason: 'liked' | 'actor' | 'seen' };
 
-// Mes titres les mieux notés. "mine" a seulement les droits de la personne
-// connectée : la base refuse les notes privées des autres. Le filtre user_id
-// reste nécessaire, car certaines personnes partagent leur liste avec moi.
-async function likedTitles(userId: string, mine: SupabaseClient): Promise<Liked[]> {
-  const [films, episodes] = await Promise.all([
+// Mes points de départ, 5 au maximum, dans cet ordre : mes titres bien notés, mes
+// acteurs préférés, puis ce que j'ai vu sans le noter. "mine" a seulement les droits
+// de la personne connectée : la base refuse les données privées des autres. Le filtre
+// user_id reste nécessaire, car certaines personnes partagent leur liste avec moi.
+async function mySources(userId: string, mine: SupabaseClient): Promise<Source[]> {
+  const [films, ratedEpisodes, actors, seenFilms, seenEpisodes] = await Promise.all([
     mine.from('watch_entries').select('rating, updated_at, titles!inner(external_id, title)')
-      .eq('user_id', userId).gte('rating', LIKED_FROM)
-      .order('rating', { ascending: false }).order('updated_at', { ascending: false }).limit(LIKED_COUNT),
-    // Une série n'a pas de note : on prend la moyenne de mes notes d'épisodes.
+      .eq('user_id', userId).gte('rating', LIKED_FROM).neq('status', 'dropped')
+      .order('rating', { ascending: false }).order('updated_at', { ascending: false }).limit(SOURCE_COUNT),
     mine.from('episode_entries').select('rating, updated_at, episodes!inner(titles!inner(external_id, title))')
       .eq('user_id', userId).not('rating', 'is', null)
-      .order('updated_at', { ascending: false }).limit(MAX_RATED_EPISODES),
+      .order('updated_at', { ascending: false }).limit(MAX_EPISODES),
+    mine.from('favorite_people').select('people!inner(external_id, name)')
+      .eq('user_id', userId).order('created_at', { ascending: false }).limit(MAX_ACTORS),
+    // "bulk_status" vide d'abord : les films cochés un par un avant les actions groupées.
+    mine.from('watch_entries').select('updated_at, titles!inner(external_id, title)')
+      .eq('user_id', userId).eq('status', 'completed').is('rating', null).like('titles.external_id', 'movie:%')
+      .order('bulk_status', { ascending: true, nullsFirst: true })
+      .order('updated_at', { ascending: false }).limit(SOURCE_COUNT),
+    mine.from('episode_entries').select('updated_at, episodes!inner(titles!inner(external_id, title))')
+      .eq('user_id', userId).is('rating', null)
+      .order('updated_at', { ascending: false }).limit(MAX_EPISODES),
   ]);
-  const error = films.error ?? episodes.error;
+  const error = films.error ?? ratedEpisodes.error ?? actors.error ?? seenFilms.error ?? seenEpisodes.error;
   if (error) throw new Error(`base de données, ${error.code} ${error.message}`);
 
-  const liked = new Map<string, Liked>();
-  const series = new Map<string, { title: string; date: string; ratings: number[] }>();
-  for (const row of episodes.data as unknown as { rating: number; updated_at: string; episodes: { titles: LikedTitle } }[]) {
+  type FilmRow = { rating?: number; updated_at: string; titles: MyTitle };
+  type EpisodeRow = { rating?: number; updated_at: string; episodes: { titles: MyTitle } };
+  // Une série n'a pas de note : on prend la moyenne de mes notes d'épisodes.
+  const series = new Map<string, { title: string; date: string; seen: number; ratings: number[] }>();
+  for (const row of [...(ratedEpisodes.data ?? []), ...(seenEpisodes.data ?? [])] as unknown as EpisodeRow[]) {
     const { external_id: id, title } = row.episodes.titles;
-    const found = series.get(id) ?? { title, date: row.updated_at, ratings: [] };
-    found.ratings.push(row.rating);
+    const found = series.get(id) ?? { title, date: row.updated_at, seen: 0, ratings: [] };
+    found.seen += 1;
+    if (row.updated_at > found.date) found.date = row.updated_at;
+    if (row.rating) found.ratings.push(row.rating);
     series.set(id, found);
   }
-  for (const [id, { title, date, ratings }] of series) {
-    const rating = ratings.reduce((sum, value) => sum + value, 0) / ratings.length;
-    if (rating >= LIKED_FROM) liked.set(id, { external_id: id, title, rating, date });
+  const shows = [...series].map(([id, show]) => ({
+    ...show, id, rating: show.ratings.length ? show.ratings.reduce((sum, value) => sum + value, 0) / show.ratings.length : null,
+  }));
+  const abandoned = await abandonedSeries(userId, mine);
+
+  const newest = (a: { date: string }, b: { date: string }) => (a.date < b.date ? 1 : -1);
+  const liked = [
+    ...(films.data as unknown as FilmRow[]).map((row) => (
+      { id: row.titles.external_id, title: row.titles.title, rating: row.rating ?? 0, date: row.updated_at })),
+    ...shows.flatMap((show) => (show.rating !== null && show.rating >= LIKED_FROM ? [{ ...show, rating: show.rating }] : [])),
+  ].sort((a, b) => b.rating - a.rating || newest(a, b));
+  // Les films gardent leur ordre (actions groupées en dernier) ; les séries passent devant.
+  const seen = [
+    ...shows.filter((show) => show.seen >= MIN_SEEN_EPISODES && (show.rating === null || show.rating > DISLIKED_UP_TO)).sort(newest),
+    ...(seenFilms.data as unknown as FilmRow[]).map((row) => ({ id: row.titles.external_id, title: row.titles.title })),
+  ];
+
+  const sources = new Map<string, Source>();
+  const add = (id: string, because: string, reason: Source['reason']) => {
+    if (/^(movie|tv|person):\d+$/.test(id) && !abandoned.has(id) && !sources.has(id)) sources.set(id, { id, because, reason });
+  };
+  for (const { id, title } of liked) add(id, title, 'liked');
+  for (const { people } of actors.data as unknown as { people: { external_id: string; name: string } }[]) {
+    add(`person:${people.external_id}`, people.name, 'actor');
   }
-  for (const row of films.data as unknown as { rating: number; updated_at: string; titles: LikedTitle }[]) {
-    liked.set(row.titles.external_id, { ...row.titles, rating: row.rating, date: row.updated_at });
-  }
-  return [...liked.values()]
-    .filter(({ external_id: id }) => /^(movie|tv):\d+$/.test(id))
-    .sort((a, b) => b.rating - a.rating || (a.date < b.date ? 1 : -1))
-    .slice(0, LIKED_COUNT);
+  for (const { id, title } of seen) add(id, title, 'seen');
+  return [...sources.values()].slice(0, SOURCE_COUNT);
 }
 
-// Les titres que TMDB recommande pour chaque titre aimé. TMDB ne reçoit qu'un
-// numéro de film ou de série, jamais une identité. Le cache est commun à tout le
+// Les séries que j'ai abandonnées : elles n'inspirent rien, même bien notées au début.
+async function abandonedSeries(userId: string, mine: SupabaseClient): Promise<Set<string>> {
+  const { data, error } = await mine.from('watch_entries').select('titles!inner(external_id)')
+    .eq('user_id', userId).eq('status', 'dropped').like('titles.external_id', 'tv:%').limit(1000);
+  if (error) throw new Error(`base de données, ${error.code} ${error.message}`);
+  return new Set((data as unknown as { titles: MyTitle }[]).map((row) => row.titles.external_id));
+}
+
+// Les titres proposés pour chaque point de départ. TMDB ne reçoit qu'un numéro de
+// film, de série ou d'acteur, jamais une identité. Le cache est commun à tout le
 // monde : il dit « pour ce film, voici les recommandations », jamais qui l'aime.
-async function recommendations(
-  request: ForYouRequest, liked: Liked[], userId: string, token: string, db: SupabaseClient,
-): Promise<Map<string, StoredTitle[]> | Exclude<Answer, 'ok'>> {
-  const keyOf = (id: string) => `reco:${id}`;
+async function suggestions(sources: Source[], token: string, db: SupabaseClient): Promise<Map<string, StoredTitle[]>> {
+  const keyOf = (id: string) => (id.startsWith('person:') ? id : `reco:${id}`);
   const { data, error } = await db.from('catalog_cache').select('key, payload, updated_at')
-    .in('key', liked.map(({ external_id: id }) => keyOf(id)));
+    .in('key', sources.map(({ id }) => keyOf(id)));
   if (error) console.error('Cache illisible :', error.code);
   const known = new Map((data ?? []).map((row) => [row.key as string, row]));
   const isFresh = (id: string) => {
     const row = known.get(keyOf(id));
     return row !== undefined && Date.now() - Date.parse(row.updated_at) < FOR_YOU_CACHE_DAYS * 86_400_000;
   };
-  const missing = liked.filter(({ external_id: id }) => !isFresh(id));
-
-  // Compte même si tout est en cache : cette demande lit plusieurs tables.
-  const answer = await askLimit(request, userId, db, missing.length);
-  if (answer === 'user' || answer === 'broken') return answer;
-
-  const found = new Map(liked.flatMap(({ external_id: id }) => {
+  const found = new Map(sources.flatMap(({ id }) => {
     const row = known.get(keyOf(id));
-    return row ? [[id, row.payload as StoredTitle[]] as const] : [];
+    return row ? [[id, row.payload as StoredTitle[]] as const] : []; // même un peu ancien, si TMDB est en panne
   }));
-  // Plafond de l'app atteint : on se contente de ce qu'on a, même un peu ancien.
-  if (answer === 'app') return found.size > 0 ? found : answer;
 
-  const answers = await Promise.allSettled(missing.map(async ({ external_id: id }) => {
-    const [kind, number] = id.split(':') as ['movie' | 'tv', string];
+  const answers = await Promise.allSettled(sources.filter(({ id }) => !isFresh(id)).map(async ({ id }) => {
+    const [kind, number] = id.split(':') as ['movie' | 'tv' | 'person', string];
+    if (kind === 'person') {
+      const credits = await askTmdb<{ cast?: TmdbItem[] }>(`/person/${number}/combined_credits`, token);
+      return { id, items: knownFor(credits.cast).slice(0, FOR_YOU_COUNT) };
+    }
     const page = withKind(await askTmdb<TmdbPage>(`/${kind}/${number}/recommendations`, token), kind);
-    const items = (page.results ?? [])
-      .filter((item) => !item.genre_ids?.some((genre) => genre === GENRE_NEWS || genre === GENRE_TALK));
-    return { id, items };
+    return { id, items: (page.results ?? []).filter((item) => !isTalk(item)) };
   }));
   const received = answers.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
   const failed = answers.find((result) => result.status === 'rejected');
@@ -577,21 +617,24 @@ async function recommendations(
 }
 
 async function forYou(request: ForYouRequest, userId: string, token: string, mine: SupabaseClient, db: SupabaseClient) {
-  const liked = await likedTitles(userId, mine);
-  // "rated" permet à l'app d'expliquer pourquoi la rangée est vide.
-  if (liked.length === 0) return Response.json({ rated: false, titles: [] });
+  // La limite d'abord, une seule fois, avant de lire mes notes. On réserve les 5
+  // appels possibles, même si le cache en évite une partie.
+  const answer = await askLimit(request, userId, db);
+  if (answer !== 'ok') return refuse(answer);
 
-  const found = await recommendations(request, liked, userId, token, db);
-  if (typeof found === 'string') return refuse(found);
+  const sources = await mySources(userId, mine);
+  // "rated" faux : l'app explique pourquoi la rangée est vide.
+  if (sources.length === 0) return Response.json({ rated: false, titles: [] });
+  const found = await suggestions(sources, token, db);
 
   // Un titre de chaque liste à tour de rôle, pour ne pas voir que des suites du
-  // premier film. Un titre recommandé deux fois n'apparaît qu'une fois.
-  const titles = new Map<string, StoredTitle & { because: string }>();
-  const lists = liked.map(({ external_id: id, title }) => ({ because: title, list: found.get(id) ?? [] }));
+  // premier film. Un titre proposé deux fois n'apparaît qu'une fois.
+  const titles = new Map<string, StoredTitle & Pick<Source, 'because' | 'reason'>>();
+  const lists = sources.map(({ id, because, reason }) => ({ because, reason, list: found.get(id) ?? [] }));
   for (let place = 0; lists.some(({ list }) => place < list.length); place++) {
-    for (const { because, list } of lists) {
+    for (const { because, reason, list } of lists) {
       const title = list[place];
-      if (title && !titles.has(title.id)) titles.set(title.id, { ...title, because });
+      if (title && !titles.has(title.id)) titles.set(title.id, { ...title, because, reason });
     }
   }
   if (titles.size === 0) return Response.json({ rated: true, titles: [] });
@@ -687,17 +730,55 @@ async function listPeople(request: PeopleRequest, token: string, db: SupabaseCli
   const [person] = await storePeople([tmdb], db);
   if (!person) return fail(404, 'Acteur introuvable.');
 
-  // Les plus connus d'abord. Sans les journaux et talk-shows, où il est invité.
-  const credits = new Map<string, TmdbItem>();
-  for (const item of tmdb.combined_credits?.cast ?? []) {
-    if ((item.media_type !== 'movie' && item.media_type !== 'tv') || item.adult) continue;
-    if (item.genre_ids?.some((id) => id === GENRE_NEWS || id === GENRE_TALK)) continue;
-    credits.set(`${item.media_type}:${item.id}`, item); // plusieurs rôles dans un même titre = une fois
-  }
-  const best = [...credits.values()]
-    .sort((a, b) => (b.vote_count ?? 0) - (a.vote_count ?? 0))
-    .slice(0, MAX_FILMOGRAPHY);
-  return Response.json({ person, titles: await storeTitles(best, db), total: credits.size });
+  const credits = knownFor(tmdb.combined_credits?.cast);
+  const titles = await storeTitles(credits.slice(0, MAX_FILMOGRAPHY), db);
+  // Les actions groupées n'acceptent que ces titres (fichier SQL 09k).
+  const linked = await db.from('person_titles').upsert(
+    titles.map((title) => ({ person_id: request.personId, title_id: title.id })),
+    { onConflict: 'person_id,title_id', ignoreDuplicates: true });
+  if (linked.error) console.error('Filmographie non enregistrée :', linked.error.code);
+  return Response.json({ person, titles, total: credits.length });
+}
+
+// Les titres d'un acteur, les plus connus d'abord, chacun une seule fois même avec
+// plusieurs rôles. Sans les journaux et talk-shows, où il est invité.
+function knownFor(cast: TmdbItem[] = []) {
+  const credits = new Map(cast
+    .filter((item) => (item.media_type === 'movie' || item.media_type === 'tv') && !item.adult && !isTalk(item))
+    .map((item) => [`${item.media_type}:${item.id}`, item]));
+  return [...credits.values()].sort((a, b) => (b.vote_count ?? 0) - (a.vote_count ?? 0));
+}
+
+// ---------- Parcours ----------
+// Un Parcours est une liste de films validée à la main (fichier SQL 09k). Ici, on
+// charge seulement les films qui manquent encore dans la base, 10 par demande.
+// L'app rappelle tant que "complete" est faux et que "loaded" n'est pas 0.
+async function loadJourney(request: JourneyRequest, userId: string, token: string, db: SupabaseClient) {
+  const list = await db.from('journey_titles').select('external_id')
+    .eq('journey_id', request.journeyId).eq('status', 'validée').order('position');
+  if (list.error) throw new Error(`base de données, ${list.error.code} ${list.error.message}`);
+  const wanted = list.data.map((row) => row.external_id as string);
+  if (wanted.length === 0) return fail(404, 'Parcours introuvable.');
+
+  const stored = await db.from('titles').select('external_id').eq('provider', 'tmdb').in('external_id', wanted);
+  if (stored.error) throw new Error(`base de données, ${stored.error.code} ${stored.error.message}`);
+  const known = new Set(stored.data.map((row) => row.external_id as string));
+  const missing = wanted.filter((id) => !known.has(id));
+  if (missing.length === 0) return Response.json({ complete: true, loaded: 0 });
+
+  const batch = missing.slice(0, JOURNEY_BATCH);
+  const answer = await askLimit(request, userId, db, batch.length);
+  if (answer !== 'ok') return refuse(answer);
+  const answers = await Promise.allSettled(batch.map(async (id) => {
+    const movie = /^movie:(\d+)$/.exec(id)?.[1];
+    if (!movie) throw new Error('numéro de film incorrect');
+    const found = await askTmdb<TmdbItem & { genres?: { id: number }[] }>(`/movie/${movie}`, token);
+    return { ...found, media_type: 'movie', genre_ids: found.genres?.map((genre) => genre.id) };
+  }));
+  const received = answers.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+  if (received.length < batch.length) console.error('Films de Parcours non reçus :', batch.length - received.length);
+  const saved = await storeTitles(received, db);
+  return Response.json({ complete: saved.length === missing.length, loaded: saved.length });
 }
 
 // ---------- Saisons et épisodes d'une série ----------
@@ -771,6 +852,7 @@ export default {
       const mine = ctx.supabase as unknown as SupabaseClient;
       if (request.action === 'home') return await home(request, userId, token, db);
       if (request.action === 'for_you') return await forYou(request, userId, token, mine, db);
+      if (request.action === 'journey') return await loadJourney(request, userId, token, db);
       const answer = await askLimit(request, userId, db);
       if (answer !== 'ok') return refuse(answer);
       if (request.action === 'cast' || request.action === 'person') return await listPeople(request, token, db);

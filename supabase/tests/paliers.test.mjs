@@ -109,6 +109,7 @@ test('un palier gagné reste acquis, avec sa date, et la barre ne descend pas de
 
 test('actions groupées exclues, aucun XP', async () => {
   const ids = (await rows(`select id from public.titles where external_id in (${list(films(1, 40))})`)).map((r) => r.id);
+  await db.exec(`insert into public.person_titles select '${PERSON}', id from public.titles where id in (${list(ids)})`); // rempli par « catalog » (09k)
   const [{ r }] = await as(ALICE, `select public.bulk_track('${PERSON}', array[${list(ids)}]::uuid[], 'completed') as r`);
   assert.equal(r.changed, 40);
   assert.deepEqual(await rows('select * from public.user_badge_tiers'), []);

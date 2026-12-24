@@ -39,7 +39,7 @@ function UsernameForm({ account }: { account: Account }) {
   }
 
   function confirm() {
-    Alert.alert(`Choisir @${name} ?`, 'Tu pourras changer de pseudo dans 30 jours, pas avant.', [
+    Alert.alert(`Choisir @${name} ?`, 'Tu pourras le changer dans 30 jours.', [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Confirmer', onPress: () => run(async () => {
         await saveUsername(name);

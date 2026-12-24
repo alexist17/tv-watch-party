@@ -1,8 +1,10 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput } from 'react-native';
 import { supabase } from '../../lib/supabase';
 
 export default function Login() {
+  const router = useRouter();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,6 +39,11 @@ export default function Login() {
       <Pressable style={[s.button, busy && { opacity: 0.6 }]} onPress={submit} disabled={busy}>
         <Text style={s.buttonText}>{mode === 'signin' ? 'Se connecter' : 'Créer mon compte'}</Text>
       </Pressable>
+      {mode === 'signin' && (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/forgot')}>
+          <Text style={s.link}>Mot de passe oublié ?</Text>
+        </Pressable>
+      )}
       <Pressable onPress={() => setMode(mode === 'signin' ? 'signup' : 'signin')}>
         <Text style={s.link}>{mode === 'signin' ? 'Pas encore de compte ? S’inscrire' : 'Déjà un compte ? Se connecter'}</Text>
       </Pressable>

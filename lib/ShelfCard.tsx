@@ -14,10 +14,16 @@ type Props = {
   onPress: () => void;
 };
 
+const WHY = {
+  liked: (name: string) => `Parce que tu as aimé ${name}`,
+  actor: (name: string) => `Avec ${name}, dans tes acteurs préférés`,
+  seen: (name: string) => `Parce que tu as vu ${name}`,
+};
+
 // Une affiche de Découvrir ou d'une filmographie : le rang en haut à gauche, le « + » en haut à droite.
 export function ShelfCard({ title, rank, info, watchlist, onPress }: Props) {
   const mine = watchlist?.has(title.id);
-  const why = title.because && `Parce que tu as aimé ${title.because}`;
+  const why = title.because && WHY[title.reason ?? 'liked'](title.because);
   const medal = rank !== undefined && rank <= MEDAL_COUNT;
   return (
     <View>

@@ -60,12 +60,12 @@ function ForYouShelf({ userId, watchlist, onOpen }: Omit<Props, 'filters'>) {
     return (
       <View style={s.hint}>
         <Text style={s.heading} accessibilityRole="header">Pour toi</Text>
-        <Text style={s.info}>Donne 8 ou plus à un film ou à une série que tu aimes : tes idées apparaîtront ici.</Text>
+        <Text style={s.info}>Note un film que tu aimes, marque ce que tu as vu ou choisis un acteur préféré : tes idées apparaîtront ici.</Text>
       </View>
     );
   }
   return (
-    <TitleShelf key={data.titles[0].id + data.titles.length} heading="Pour toi" note="D’après les titres que tu as bien notés"
+    <TitleShelf key={data.titles[0].id + data.titles.length} heading="Pour toi" note="D’après tes notes, tes acteurs préférés et ce que tu as vu"
       first={{ titles: data.titles, page: 1, total_pages: 1 }} load={nothing} watchlist={watchlist} onOpen={onOpen} />
   );
 }

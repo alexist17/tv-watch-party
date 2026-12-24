@@ -8,7 +8,7 @@ import { PGlite } from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, test } from 'node:test';
-import { files, filesBefore } from './migrations.mjs';
+import { files, filesBefore, TODAY, TODAY_SQL } from './migrations.mjs';
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url);
 const readSql = (name) => readFileSync(new URL(name, MIGRATIONS), 'utf8');
@@ -17,7 +17,6 @@ const SQL_08 = '08_moteur_defis.sql';
 const ALICE = '11111111-1111-1111-1111-111111111111';
 const BOB = '22222222-2222-2222-2222-222222222222';
 const ADMIN = '33333333-3333-3333-3333-333333333333';
-const TODAY = `(now() at time zone 'utc')::date`;
 const TABLES = ['arena_formats', 'arena_challenges', 'arena_rounds', 'arena_attempts', 'arena_answers', 'arena_daily_xp'];
 const DENIED = /permission denied/;
 
@@ -25,6 +24,7 @@ let db;
 
 async function createDatabase(migrations = files) {
   const base = new PGlite();
+  await base.exec(TODAY_SQL);
   await base.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth;

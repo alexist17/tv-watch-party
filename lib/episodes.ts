@@ -145,6 +145,7 @@ export async function unwatchEpisode(userId: string, episodeId: string) {
 
 // Marque plusieurs épisodes comme vus, sans toucher à ceux qui le sont déjà.
 export async function watchEpisodes(userId: string, episodeIds: string[]) {
+  refreshForYou(userId);
   const { error } = await supabase
     .from('episode_entries')
     .upsert(episodeIds.map((id) => ({ user_id: userId, episode_id: id })), {

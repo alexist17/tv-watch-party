@@ -46,6 +46,7 @@ export default function AccountScreen() {
               Seront effacés : ta liste, tes notes, ton historique, tes commentaires, tes XP, tes badges, tes parties et tes
               amis. Les réponses des autres sous tes commentaires partiront aussi.
             </Text>
+            <Text style={s.text}>Des sauvegardes techniques peuvent garder une copie pendant un temps limité.</Text>
             <Text style={s.text}>Pour confirmer que c’est bien toi, écris ton mot de passe.</Text>
             <TextInput style={s.input} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"
               autoComplete="current-password" placeholder="Ton mot de passe" placeholderTextColor={colors.muted}

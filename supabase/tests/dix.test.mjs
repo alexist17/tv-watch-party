@@ -5,18 +5,18 @@ import { PGlite } from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, test } from 'node:test';
-import { files, filesBefore } from './migrations.mjs';
+import { files, filesBefore, TODAY, TODAY_SQL } from './migrations.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const SQL_09 = read('migrations/09_quiz_dix_questions.sql');
 const ALICE = '11111111-1111-1111-1111-111111111111';
 const BOB = '22222222-2222-2222-2222-222222222222';
-const TODAY = `(now() at time zone 'utc')::date`;
 const DENIED = /permission denied/;
 let db;
 
 async function createDatabase(names) {
   const base = new PGlite();
+  await base.exec(TODAY_SQL);
   await base.exec(`
   create role anon; create role authenticated; create role service_role bypassrls;
   create schema auth;

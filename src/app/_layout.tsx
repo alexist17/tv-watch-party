@@ -9,7 +9,7 @@ function Gate() {
 
   useEffect(() => {
     if (loading) return;
-    const onLogin = segments[0] === 'login';
+    const onLogin = segments[0] === 'login' || segments[0] === 'forgot'; // les seuls écrans ouverts sans connexion
     if (!session && !onLogin) router.replace('/login' as never);
     else if (session && onLogin) router.replace('/' as never);
   }, [session, loading, segments]);

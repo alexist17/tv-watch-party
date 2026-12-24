@@ -1,7 +1,7 @@
 -- =====================================================================
 -- TV WATCH PARTY - Schéma partie 10 : La Frise et « Lequel d'abord ? »
 -- À coller dans Supabase > SQL Editor > New query, puis Run.
--- À lancer APRÈS les fichiers 01 à 09.
+-- À lancer APRÈS les fichiers 01 à 09j.
 -- Ce fichier peut être lancé plusieurs fois sans erreur.
 --
 -- Ce qu'il fait :
@@ -259,7 +259,7 @@ create or replace function public.practice_game(p_format text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := (select auth.uid());
-  today date := (now() at time zone 'utc')::date;
+  today date := public.arena_day();
   recent integer;
   time_limit integer;
   rounds jsonb;
