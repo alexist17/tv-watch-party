@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../lib/auth';
@@ -12,8 +12,13 @@ import { LoadError } from '../../../../lib/LoadError';
 import { colors } from '../../../../lib/theme';
 import { TmdbAttribution } from '../../../../lib/TmdbAttribution';
 
+const HIGHLIGHT_MS = 3000; // durée de la mise en évidence
+
 export default function SeasonScreen() {
-  const { titleId, season, name } = useLocalSearchParams<{ titleId: string; season: string; name?: string }>();
+  // episode : l'épisode à montrer en arrivant, depuis « Mon historique ».
+  const { titleId, season, name, episode: wanted } = useLocalSearchParams<{
+    titleId: string; season: string; name?: string; episode?: string;
+  }>();
   const seasonNumber = Number(season);
   const router = useRouter();
   const { session } = useAuth();
@@ -24,6 +29,8 @@ export default function SeasonScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const list = useRef<FlatList<Episode>>(null);
+  const [lit, setLit] = useState(wanted);
 
   const loadStats = useCallback(async () => {
     const found = await fetchSeasonStats(titleId, seasonNumber);
@@ -37,6 +44,11 @@ export default function SeasonScreen() {
     setError(null);
     fetchEpisodes(titleId, seasonNumber)
       .then(async (found) => {
+        // L'épisode n'existe plus : on ouvre la fiche de la série à la place.
+        if (wanted && !found.some((item) => item.id === wanted)) {
+          if (active) router.replace({ pathname: '/title/[id]', params: { id: titleId } });
+          return;
+        }
         await loadStats();
         if (active) setEpisodes(found);
       })
@@ -44,7 +56,23 @@ export default function SeasonScreen() {
     return () => {
       active = false;
     };
-  }, [titleId, seasonNumber, userId, attempt, loadStats]);
+  }, [titleId, seasonNumber, userId, attempt, loadStats, wanted, router]);
+
+  // Va jusqu'à l'épisode demandé. Les lignes n'ont pas toutes la même hauteur : si la
+  // sienne n'est pas encore dessinée, on s'en approche puis on recommence.
+  const target = wanted && episodes ? episodes.findIndex((item) => item.id === wanted) : -1;
+  const goTo = useCallback(() => {
+    if (target > 0) list.current?.scrollToIndex({ index: target, viewPosition: 0.3, animated: true });
+  }, [target]);
+  useEffect(() => {
+    if (target < 0) return;
+    const start = setTimeout(goTo, 100);
+    const end = setTimeout(() => setLit(undefined), HIGHLIGHT_MS);
+    return () => {
+      clearTimeout(start);
+      clearTimeout(end);
+    };
+  }, [target, goTo]);
 
   // Au retour d'un épisode, on rafraîchit les notes.
   useFocusEffect(
@@ -85,7 +113,12 @@ export default function SeasonScreen() {
         <ActivityIndicator style={s.loading} color={colors.accent} />
       ) : (
         <FlatList
+          ref={list}
           data={episodes}
+          onScrollToIndexFailed={({ index, averageItemLength }) => {
+            list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
+            setTimeout(goTo, 100);
+          }}
           keyExtractor={(item) => item.id}
           contentContainerStyle={s.list}
           ListHeaderComponent={
@@ -96,7 +129,17 @@ export default function SeasonScreen() {
             ) : undefined
           }
           ListEmptyComponent={<Text style={s.info}>Aucun épisode disponible pour le moment.</Text>}
-          ListFooterComponent={<TmdbAttribution />}
+          ListFooterComponent={
+            <>
+              {wanted ? (
+                <Pressable style={s.button} accessibilityRole="button"
+                  onPress={() => router.push({ pathname: '/title/[id]', params: { id: titleId } })}>
+                  <Text style={s.buttonText}>Voir la fiche de la série</Text>
+                </Pressable>
+              ) : null}
+              <TmdbAttribution />
+            </>
+          }
           renderItem={({ item }) => {
             const own = stats.get(item.id);
             const details = [
@@ -105,7 +148,7 @@ export default function SeasonScreen() {
               own?.average != null ? `Communauté : ${formatAverage(own.average)}` : null,
             ].filter(Boolean);
             return (
-              <Pressable style={s.episode} accessibilityRole="button"
+              <Pressable style={[s.episode, item.id === lit && s.lit]} accessibilityRole="button"
                 accessibilityLabel={`Épisode ${item.episode_number}, ${item.name}${own?.watched ? ', vu' : ''}`}
                 onPress={() => router.push({ pathname: '/episode/[id]', params: { id: item.id } })}>
                 <Text style={s.number}>{item.episode_number}</Text>
@@ -133,6 +176,7 @@ const s = StyleSheet.create({
   buttonText: { color: colors.text, fontSize: 15, fontWeight: '700' },
   disabled: { opacity: 0.6 },
   episode: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border, marginBottom: 10 },
+  lit: { borderColor: colors.accent, backgroundColor: colors.border },
   number: { color: colors.muted, fontSize: 18, fontWeight: '800', minWidth: 26, textAlign: 'center' },
   episodeText: { flex: 1, gap: 3 },
   name: { color: colors.text, fontSize: 15, fontWeight: '700' },

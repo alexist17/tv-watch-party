@@ -14,6 +14,8 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 // Le nom de l'icône vient de la base : s'il est inconnu, on affiche un ruban.
 const iconOf = (name: string) => (name in Ionicons.glyphMap ? name : 'ribbon') as IconName;
 
+// Les titres des sections, à changer ici.
+const SECTIONS = { earned: 'Gagnés', started: 'En cours', ideas: 'À débloquer' };
 const MAX_IDEAS = 3;
 
 export default function Badges() {
@@ -34,9 +36,9 @@ export default function Badges() {
       <ScrollView contentContainerStyle={s.content}>
         {/* Si on a déjà une liste, elle reste affichée sous le message. */}
         {error ? <LoadError message={error} onRetry={reload} /> : null}
-        <Section heading="Gagnés" badges={earned} />
-        <Section heading="En cours" badges={started} />
-        <Section heading="Des idées" badges={ideas} />
+        <Section heading={SECTIONS.earned} badges={earned} />
+        <Section heading={SECTIONS.started} badges={started} />
+        <Section heading={SECTIONS.ideas} badges={ideas} />
       </ScrollView>
     </SafeAreaView>
   );

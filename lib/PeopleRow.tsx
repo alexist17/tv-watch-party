@@ -6,14 +6,28 @@ import { fetchCast, fetchFavorites, photoUrl, type Person } from './people';
 import { colors } from './theme';
 import { useFocusLoad } from './useFocusLoad';
 
+// Le cadrage des photos dans les bulles, à régler ici. TMDB donne des portraits avec le
+// visage vers le haut : on aligne donc la photo en haut, un peu plus petite que la bulle.
+//   zoom : 1 = la photo prend toute la largeur ; plus petit = zoom arrière
+//   top  : l'espace au-dessus de la photo, en part de la bulle (0 = collée en haut)
+const FACE = { zoom: 0.9, top: 0.04 };
+
+// « Robert Downey Jr. » devient « RD »
+const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((word) => word.slice(0, 1)).join('').toUpperCase();
+
 export function PersonPhoto({ person, size }: { person: Person; size: number }) {
   const url = photoUrl(person.profile_path);
   return (
     <View style={[s.photo, { width: size, height: size, borderRadius: size / 2 }]}>
       {url ? (
-        <Image source={url} style={s.image} contentFit="cover" contentPosition="top" recyclingKey={person.id} transition={200} />
+        <>
+          {/* La même photo, floue, remplit les bords laissés par le zoom arrière. */}
+          <Image source={url} style={s.back} contentFit="cover" contentPosition="top" blurRadius={12} recyclingKey={person.id} />
+          <Image source={url} contentFit="cover" contentPosition="top" recyclingKey={person.id} transition={200}
+            style={{ position: 'absolute', top: size * FACE.top, width: size * FACE.zoom, height: size * FACE.zoom * 1.5 }} />
+        </>
       ) : (
-        <Text style={[s.initial, { fontSize: size / 2.6 }]}>{person.name.slice(0, 1).toUpperCase()}</Text>
+        <Text style={[s.initial, { fontSize: size / 3 }]} allowFontScaling={false}>{initials(person.name)}</Text>
       )}
     </View>
   );
@@ -55,7 +69,7 @@ const s = StyleSheet.create({
   content: { gap: 14, paddingHorizontal: 20 },
   item: { width: 80, alignItems: 'center' },
   photo: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  image: { width: '100%', height: '100%' },
+  back: { position: 'absolute', top: '-10%', left: '-10%', width: '120%', height: '120%' },
   initial: { color: colors.muted, fontWeight: '800' },
   name: { color: colors.text, fontSize: 13, textAlign: 'center', marginTop: 6 },
 });

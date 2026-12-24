@@ -6,16 +6,22 @@ import { colors } from './theme';
 import { TitleCard } from './TitleCard';
 import type { WatchlistButton } from './useWatchlistButton';
 
-type Props = { title: Title; rank?: number; watchlist: WatchlistButton | null; onPress: () => void };
+type Props = {
+  title: Title;
+  rank?: number;
+  info?: string; // remplace le type et l'année
+  watchlist: WatchlistButton | null;
+  onPress: () => void;
+};
 
-// Une affiche de Découvrir : le rang en haut à gauche, le « + » en haut à droite.
-export function ShelfCard({ title, rank, watchlist, onPress }: Props) {
+// Une affiche de Découvrir ou d'une filmographie : le rang en haut à gauche, le « + » en haut à droite.
+export function ShelfCard({ title, rank, info, watchlist, onPress }: Props) {
   const mine = watchlist?.has(title.id);
   const why = title.because && `Parce que tu as aimé ${title.because}`;
   const medal = rank !== undefined && rank <= MEDAL_COUNT;
   return (
     <View>
-      <TitleCard title={title} size="w185" info={why} infoLines={why ? 3 : 1} onPress={onPress}
+      <TitleCard title={title} size="w185" info={why ?? info} infoLines={why ? 3 : 1} onPress={onPress}
         label={rank ? `n° ${rank} des tendances, ${title.title}` : why ? `${title.title}. ${why}` : undefined} />
       {rank ? (
         <View style={medal ? s.medal : s.rank} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -27,7 +33,7 @@ export function ShelfCard({ title, rank, watchlist, onPress }: Props) {
       {watchlist ? (
         <Pressable style={s.touch} disabled={mine} onPress={() => watchlist.add(title.id)}
           accessibilityRole="button" accessibilityState={{ disabled: mine }}
-          accessibilityLabel={mine ? `${title.title} est dans ta liste` : `Ajouter ${title.title} à ma watchlist`}>
+          accessibilityLabel={mine ? `${title.title} est dans ta liste` : `Ajouter ${title.title} à ma liste`}>
           <View style={[s.add, mine && s.added]}>
             <Ionicons name={mine ? 'checkmark' : 'add'} size={18} color={colors.text} />
           </View>

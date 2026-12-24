@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../lib/auth';
+import { fetchAccount } from '../../../lib/account';
 import { colors } from '../../../lib/theme';
 import { formatAverage } from '../../../lib/episodes';
 import { fetchMyStats } from '../../../lib/library';
@@ -16,22 +17,22 @@ import { TmdbAttribution } from '../../../lib/TmdbAttribution';
 export default function Profile() {
   const router = useRouter();
   const { session } = useAuth();
-  const [username, setUsername] = useState<string>('');
-
-  useEffect(() => {
-    if (!session) return;
-    supabase.from('profiles').select('username').eq('id', session.user.id).single()
-      .then(({ data }) => setUsername(data?.username ?? ''));
-  }, [session]);
+  const userId = session?.user.id;
+  const { data: account } = useFocusLoad(useCallback(async () => (userId ? fetchAccount(userId) : null), [userId]));
 
   return (
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={s.content}>
       <Text style={s.title}>Profil</Text>
       <View style={s.card}>
-        <Text style={s.name}>@{username}</Text>
+        <Text style={s.name}>@{account?.username ?? ''}</Text>
         <Text style={s.text}>{session?.user.email}</Text>
       </View>
+      {account?.ready && !account.chosen ? (
+        <Pressable style={[s.button, s.main]} accessibilityRole="button" onPress={() => router.push('/username')}>
+          <Text style={s.buttonText}>Choisir mon pseudo</Text>
+        </Pressable>
+      ) : null}
       {session ? <MyStats userId={session.user.id} /> : null}
       {session ? <FavoritesRow userId={session.user.id} /> : null}
       <Pressable style={[s.button, s.main]} accessibilityRole="button" onPress={() => router.push('/my-list')}>
@@ -46,6 +47,11 @@ export default function Profile() {
       <Pressable style={[s.button, s.spaced]} accessibilityRole="button" onPress={() => router.push('/blocked')}>
         <Text style={s.buttonText}>Personnes bloquées</Text>
       </Pressable>
+      {account?.ready ? (
+        <Pressable style={[s.button, s.spaced]} accessibilityRole="button" onPress={() => router.push('/account')}>
+          <Text style={s.buttonText}>Mon compte</Text>
+        </Pressable>
+      ) : null}
       <Pressable style={s.button} onPress={() => supabase.auth.signOut()}>
         <Text style={s.buttonText}>Se déconnecter</Text>
       </Pressable>

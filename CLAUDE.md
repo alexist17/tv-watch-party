@@ -86,7 +86,8 @@ En pause :
   - `09b_confidentialite.sql`, `09d_badges.sql`, `09e_limite_badges.sql` (confirmés par l'utilisateur).
   - `09f_cache_catalogue.sql`, `09c_acteurs.sql`, `09g_limite_catalogue.sql`, `09h_paliers.sql` (confirmés par l'utilisateur : 3, 8, 7 et 10 OK). Ne plus jamais relancer 09c, 09d, 09e.
 - **L'ordre de lancement et ce qu'il ne faut jamais relancer : `supabase/README_ordre_de_lancement.md`.** À mettre à jour à chaque nouveau fichier ou lancement, avec `supabase/tests/migrations.mjs`.
-- Prochains, pas encore écrits : `09i` (pseudo, suppression de compte, plafond des acteurs favoris), `09j` (ligues simples), `09k` (parcours).
+- `09i_compte.sql` (pseudo, suppression de compte, plafond des acteurs favoris) : écrit et testé, PAS ENCORE lancé. Ensuite, déployer `supabase/functions/delete-account` (Verify JWT activé). Tant que le 09i n'est pas lancé, l'app cache les boutons du compte (`ready` dans `lib/account.ts`).
+- Prochains, pas encore écrits : `09j` (ligues simples), `09k` (parcours).
 - `10_frise.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09, quand ses écrans seront prêts dans l'app.
 - Prochain fichier à créer ensuite : `11_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
@@ -95,7 +96,8 @@ En pause :
 
 - Fonction serveur `supabase/functions/catalog`, déployée dans Supabase avec « Verify JWT » activé (à laisser activé). Après une modification, l'utilisateur la relit et la redéploie lui-même (`npx supabase functions deploy catalog --remote=<projet> --use-api`, jamais avec `--no-verify-jwt`). Grouper les changements : un seul redéploiement pour les tranches d'années, la limite, les genres et « Pour toi ».
 - Limites (09g) : table `catalog_limits`, réglable à la main. Si le compteur est en panne, `catalog` refuse. Les rangées en cache ne comptent pas.
-- Ancien paramètre `year` de `catalog` : à retirer au redéploiement qui suivra celui de « Pour toi ».
+- `catalog` avec « Pour toi » : redéployée et testée sur téléphone par l'utilisateur. Prochain changement, un seul redéploiement avec les Parcours : retirer `year` (accord donné), compter la limite de « Pour toi » avant de lire mes notes (une seule fois par demande), remplir une table « acteur, titre » pour contrôler la filmographie dans `bulk_track`. Le fil d'activité n'utilise pas les résumés avant.
+- « Pour toi » avec les titres vus sans note et les acteurs favoris : proposition faite, ne pas coder sans accord.
 - Le jeton TMDB est dans les secrets Supabase (`TMDB_READ_TOKEN`), jamais dans l'app, `.env` ou Git.
 
 ### Épisodes et commentaires (choix validés)
@@ -141,7 +143,7 @@ Coupe pour la bêta, validée le 24/12/2026 :
 1. « Pour toi », limites, genres et tranches d'années : codés, un seul redéploiement de `catalog` après relecture. SQL 09c, 09g et 09h déjà lancés.
 2. Mot de passe oublié, suppression de compte, choix du pseudo (09i).
 3. Ligues simples (09j).
-4. Parcours (09k) : Marvel seul (films du MCU). DC (univers partagé depuis 2013) et Disney (classiques d'animation, sans Pixar) quand l'utilisateur aura validé Marvel. Claude ne valide jamais une liste. Brouillon Marvel à préparer plus tôt.
+4. Parcours (09k), brouillon Marvel prêt dans `supabase/content/parcours_marvel_brouillon.md`, à valider par l'utilisateur : Marvel seul (films du MCU). DC (univers partagé depuis 2013) et Disney (classiques d'animation, sans Pixar) quand l'utilisateur aura validé Marvel. Claude ne valide jamais une liste.
 5. La Frise (10), puis 11 images et Image floue, puis les ligues complètes.
 
 « Pour toi » : rangée dans Découvrir, gratuite, sans IA (ne jamais écrire « IA » dans l'app). Recommandations TMDB à partir des titres les mieux notés, avec « parce que tu as aimé X ».
@@ -151,6 +153,9 @@ Coupe pour la bêta, validée le 24/12/2026 :
 - Pseudo : unique sans tenir compte des majuscules, 3 à 20 caractères (lettres, chiffres, _ et -), mots réservés, filtre d'insultes au serveur, changements limités. Le nom réel n'apparaît jamais dans un classement.
 - Mot de passe oublié : lien par e-mail, même message que le compte existe ou non, limite de débit. Suppression de compte dans l'app : efface toutes les données, avec confirmation.
 - Ligue simple : privée, admin, invitation par code ou lien à durée limitée, plafond de membres. Tout le monde joue le défi du jour commun. Saison d'environ 3 semaines, points par place, jours gagnés, graphique, podium, série de la ligue, historique par jour.
+- Chat : un chat par JOUR (par jeu), pas un chat par ligue. Messages et scores du jour cachés tant que je n'ai pas joué ce jour-là ; les jours passés restent lisibles.
+- Chiffres validés : pseudo tous les 30 jours, 50 acteurs favoris, 20 membres par ligue, 5 ligues par personne, invitation 7 jours, points 100, 85, 70, 55, 40, 30, 20, 10 puis 5 (0 sans jouer), série si au moins 2 membres jouent, messages de 300 caractères sans liens, 5 par minute. Les 2 plus mauvais jours ne comptent pas, avec une explication à l'écran.
+- L'admin peut retirer un membre (retour seulement avec une nouvelle invitation) et supprimer la ligue. Compte supprimé : l'admin passe au plus ancien membre, messages supprimés, résultats et podiums anonymisés. Les personnes bloquées ne voient pas leurs messages entre elles. Égalité = même rang, départage au temps. Aucun XP. Jour de la ligue = jour du défi commun (Europe/Paris).
 - Chat : texte et emojis seulement, signaler, bloquer, suppression par l'admin, filtre, limite de débit.
 - Colonne de thème facultative dès maintenant. Classement France/monde : prévu, pas codé, participation volontaire, pseudo seulement.
 - L'app n'écrit jamais un score. Pas de rattrapage, pas d'avantage payant. Aucun design, texte, nom ou icône copié d'une autre app.

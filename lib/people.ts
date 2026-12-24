@@ -39,6 +39,7 @@ export async function setFavorite(userId: string, personId: string, favorite: bo
     ? await table.insert({ user_id: userId, person_id: personId })
     : await table.delete().match({ user_id: userId, person_id: personId });
   // 23505 = déjà ajouté, par exemple depuis un autre téléphone.
+  if (error?.message === 'limite_favoris') throw new Error('Tu as déjà 50 acteurs préférés. Retires-en un pour ajouter celui-ci.');
   if (error && error.code !== '23505') throw new Error('Enregistrement impossible. Réessaie.');
 }
 

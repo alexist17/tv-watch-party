@@ -45,8 +45,14 @@ function HistoryView({ userId }: { userId: string }) {
   const { data, error, reload } = useFocusLoad(useCallback(() => fetchHistory(userId, limit), [userId, limit]));
 
   function open({ title, episodes }: HistoryItem) {
-    if (episodes.length === 1) router.push({ pathname: '/episode/[id]', params: { id: episodes[0].id } });
-    else router.push({ pathname: '/title/[id]', params: { id: title.id } });
+    // Plusieurs épisodes le même jour : on ouvre sur le dernier.
+    const episode = episodes.at(-1);
+    if (episode) {
+      router.push({
+        pathname: '/season/[titleId]/[season]',
+        params: { titleId: title.id, season: String(episode.season_number), episode: episode.id },
+      });
+    } else router.push({ pathname: '/title/[id]', params: { id: title.id } });
   }
 
   return (

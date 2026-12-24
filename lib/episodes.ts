@@ -1,5 +1,6 @@
 import { invokeCatalog, refreshForYou } from './catalog';
 import type { Position } from './nextEpisode';
+import { remember } from './remember';
 import { supabase } from './supabase';
 
 export type Season = { season_number: number; name: string; episode_count: number; air_date: string | null };
@@ -61,9 +62,11 @@ export async function fetchSeasons(titleId: string) {
   return (await invokeCatalog<{ seasons: Season[] }>({ action: 'seasons', title_id: titleId })).seasons;
 }
 
-export async function fetchEpisodes(titleId: string, season: number) {
-  const body = { action: 'episodes', title_id: titleId, season_number: season };
-  return (await invokeCatalog<{ episodes: Episode[] }>(body)).episodes;
+export function fetchEpisodes(titleId: string, season: number) {
+  return remember(`episodes:${titleId}:${season}`, async () => {
+    const body = { action: 'episodes', title_id: titleId, season_number: season };
+    return (await invokeCatalog<{ episodes: Episode[] }>(body)).episodes;
+  });
 }
 
 export async function fetchEpisode(id: string): Promise<(Episode & { series: string }) | null> {

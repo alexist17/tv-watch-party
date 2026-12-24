@@ -31,7 +31,7 @@ Dernière mise à jour : 24/12/2026.
 | 14 | `09c_acteurs.sql` | Fiche acteur, favoris | Lancé. **Ne jamais relancer** | 8 OK |
 | 15 | `09g_limite_catalogue.sql` | Limites du catalogue, genres | Lancé | 7 OK |
 | 16 | `09h_paliers.sql` | Badges à paliers | Lancé | 10 OK |
-| 17 | `09i` | Pseudo, suppression de compte, plafond des acteurs favoris | Pas encore écrit | |
+| 17 | `09i_compte.sql` | Pseudo, suppression de compte, plafond des acteurs favoris | Écrit, **à relire puis à lancer** | 9 OK |
 | 18 | `09j` | Ligues simples | Pas encore écrit | |
 | 19 | `09k` | Parcours | Pas encore écrit | |
 | 20 | `10_frise.sql` | Jeu La Frise | Écrit. **Ne pas lancer maintenant** : ses écrans ne sont pas prêts | |
@@ -39,6 +39,8 @@ Dernière mise à jour : 24/12/2026.
 Le 09c porte la lettre « c » mais se lance bien après le 09e : les lettres ne donnent pas l'ordre, ce tableau si.
 
 La fonction `catalog` peut être redéployée : le 09g, dont elle a besoin, est lancé.
+
+La fonction `delete-account` se déploie **après** le 09i, avec « Verify JWT » activé.
 
 ## Ce qu'il ne faut jamais relancer
 
@@ -55,6 +57,6 @@ Cas particulier : si le 09c ou le 09e affiche « Lance d'abord… », c'est norm
 
 ## Les fichiers qui ne changent pas la structure
 
-- `content/` : questions de quiz et films, en brouillon. Toi seul les passes à « validée ». Ne relance pas un fichier déjà lancé.
+- `content/` : questions de quiz, films et parcours, en brouillon. Toi seul les passes à « validée ». Ne relance pas un fichier déjà lancé.
 - `dev/` : commandes de test pour toi. Elles ne sont dans aucun ordre.
 - `tests/` : contrôles lancés par Claude sur une base temporaire, jamais sur la vraie.

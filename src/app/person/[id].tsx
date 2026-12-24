@@ -6,17 +6,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../lib/auth';
 import { BackButton } from '../../../lib/BackButton';
 import type { WatchStatus } from '../../../lib/catalog';
-import { fetchStatuses } from '../../../lib/library';
 import { LoadError } from '../../../lib/LoadError';
 import {
   BULK_LIMIT, bulkTrack, eligibleTitles, fetchFavorites, fetchFilmography, setFavorite, type BulkStatus, type Filmography,
 } from '../../../lib/people';
 import { PersonPhoto } from '../../../lib/PeopleRow';
+import { ShelfCard } from '../../../lib/ShelfCard';
 import { colors } from '../../../lib/theme';
 import { TitleCard } from '../../../lib/TitleCard';
 import { TmdbAttribution } from '../../../lib/TmdbAttribution';
 import { useAction } from '../../../lib/useAction';
 import { useFocusLoad } from '../../../lib/useFocusLoad';
+import { useMyStatuses } from '../../../lib/useWatchlistButton';
 
 const MINE: Record<WatchStatus, string> = {
   watchlist: 'Dans ta watchlist', watching: 'En cours', completed: 'Vu', dropped: 'Abandonné',
@@ -41,22 +42,23 @@ export default function PersonDetails() {
 function PersonView({ userId, person, titles, total }: Filmography & { userId: string }) {
   const router = useRouter();
   const { busy, run } = useAction();
-  const { data: mine, error, reload } = useFocusLoad(useCallback(async () => {
-    const [statuses, favorites] = await Promise.all([fetchStatuses(userId), fetchFavorites(userId)]);
-    return {
-      statuses,
-      favorite: favorites.some((other) => other.id === person.id),
-    };
-  }, [userId, person.id]));
+  const { statuses, watchlist, ...list } = useMyStatuses(userId);
+  const favorite = useFocusLoad(useCallback(async () =>
+    (await fetchFavorites(userId)).some((other) => other.id === person.id), [userId, person.id]));
+  const error = list.error ?? favorite.error;
+  const reload = () => {
+    list.reload();
+    favorite.reload();
+  };
 
   // L'action groupée en préparation, et les titres cochés.
   const [action, setAction] = useState<BulkStatus | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const choices = action && mine ? eligibleTitles(titles, mine.statuses, action) : [];
+  const choices = action && statuses ? eligibleTitles(titles, statuses, action) : [];
 
   function prepare(next: BulkStatus) {
-    if (!mine) return;
-    const found = eligibleTitles(titles, mine.statuses, next);
+    if (!statuses) return;
+    const found = eligibleTitles(titles, statuses, next);
     if (found.length === 0) {
       Alert.alert('Rien à changer', next === 'watchlist' ? 'Tous ces titres sont déjà dans ta liste.' : 'Aucun autre film sorti à marquer comme vu.');
       return;
@@ -82,7 +84,7 @@ function PersonView({ userId, person, titles, total }: Filmography & { userId: s
     run(async () => {
       const changed = await bulkTrack(person.id, [...picked], action);
       setAction(null);
-      reload();
+      list.reload();
       Alert.alert('C’est fait', action === 'watchlist'
         ? `${count(changed, 'titre ajouté', 'titres ajoutés')} à ta watchlist.`
         : `${count(changed, 'film marqué comme vu', 'films marqués comme vus')}.`);
@@ -90,10 +92,10 @@ function PersonView({ userId, person, titles, total }: Filmography & { userId: s
   }
 
   function toggleFavorite() {
-    if (!mine) return;
+    if (favorite.data === null) return;
     run(async () => {
-      await setFavorite(userId, person.id, !mine.favorite);
-      reload();
+      await setFavorite(userId, person.id, !favorite.data);
+      favorite.reload();
     });
   }
 
@@ -120,16 +122,16 @@ function PersonView({ userId, person, titles, total }: Filmography & { userId: s
             <View style={s.head}>
               <PersonPhoto person={person} size={110} />
               <Text style={s.name} accessibilityRole="header">{person.name}</Text>
-              {mine ? (
+              {favorite.data !== null ? (
                 <Pressable style={[s.favorite, busy && s.disabled]} accessibilityRole="button" disabled={busy}
-                  accessibilityState={{ selected: mine.favorite }} onPress={toggleFavorite}>
-                  <Ionicons name={mine.favorite ? 'heart' : 'heart-outline'} size={22} color={mine.favorite ? colors.bad : colors.text} />
-                  <Text style={s.buttonText}>{mine.favorite ? 'Dans tes préférés' : 'Ajouter à mes préférés'}</Text>
+                  accessibilityState={{ selected: favorite.data }} onPress={toggleFavorite}>
+                  <Ionicons name={favorite.data ? 'heart' : 'heart-outline'} size={22} color={favorite.data ? colors.bad : colors.text} />
+                  <Text style={s.buttonText}>{favorite.data ? 'Dans tes préférés' : 'Ajouter à mes préférés'}</Text>
                 </Pressable>
               ) : null}
             </View>
             {error ? <LoadError message={error} onRetry={reload} /> : null}
-            {mine && titles.length > 0 ? (
+            {statuses && titles.length > 0 ? (
               <>
                 <Pressable style={s.button} accessibilityRole="button" onPress={() => prepare('watchlist')}>
                   <Text style={s.buttonText}>Tout ajouter à ma watchlist</Text>
@@ -145,13 +147,13 @@ function PersonView({ userId, person, titles, total }: Filmography & { userId: s
         )}
         ListEmptyComponent={<Text style={s.text}>Aucun titre trouvé.</Text>}
         renderItem={({ item }) => {
-          const status = mine?.statuses.get(item.id);
+          const status = statuses?.get(item.id);
           return (
             <View style={s.item}>
               {action ? (
                 <TitleCard title={item} checked={picked.has(item.id)} onPress={() => toggle(item.id)} />
               ) : (
-                <TitleCard title={item} info={status && MINE[status]}
+                <ShelfCard title={item} info={status && MINE[status]} watchlist={watchlist}
                   onPress={() => router.push({ pathname: '/title/[id]', params: { id: item.id } })} />
               )}
             </View>

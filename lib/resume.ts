@@ -13,8 +13,7 @@ async function buildItem(title: Title): Promise<ResumeItem | null> {
     remember(`seasons:${title.id}`, () => fetchSeasons(title.id)),
     fetchWatchedPositions(title.id),
   ]);
-  const loadEpisodes = (season: Season) =>
-    remember(`episodes:${title.id}:${season.season_number}`, () => fetchEpisodes(title.id, season.season_number));
+  const loadEpisodes = (season: Season) => fetchEpisodes(title.id, season.season_number);
   const next = await findNextEpisode(seasons, watched, loadEpisodes);
   if (!next) return null;
 
