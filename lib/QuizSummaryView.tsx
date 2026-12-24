@@ -25,7 +25,7 @@ export function QuizSummaryView({ summary }: { summary: QuizSummary }) {
         <Text style={s.points}>{summary.score}/{summary.total}</Text>
         <Text style={s.xp}>+{summary.xp} XP</Text>
         {streak ? <Text style={s.text}>🔥 {streak} jour{streak > 1 ? 's' : ''} d’affilée</Text> : null}
-        <Text style={s.text}>Revenez demain pour un nouveau quiz.</Text>
+        <Text style={s.text}>Reviens demain pour un nouveau défi.</Text>
       </View>
       {summary.results.map((item) => (
         <View key={item.position} style={s.card}>

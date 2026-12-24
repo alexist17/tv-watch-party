@@ -24,7 +24,7 @@ export default function Play() {
       <ScrollView contentContainerStyle={s.content}>
         <Text style={s.title}>Jouer</Text>
         <View style={s.card}>
-          <Text style={s.cardTitle}>Quiz du jour</Text>
+          <Text style={s.cardTitle}>Défi du jour</Text>
           {error ? (
             <LoadError message={error} onRetry={load} />
           ) : !quiz ? (

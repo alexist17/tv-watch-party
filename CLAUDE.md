@@ -20,7 +20,8 @@ En place :
 - Découvrir : catalogue TMDB, recherche, filtres, historique de recherche
 - Fiches films et séries, saisons, épisodes, notes, progression en pourcentage
 - Discussions par film et par épisode : commentaires, réponses, réactions, tri, signalement, blocage
-- Base : fichiers SQL 01 à 06 appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
+- Jouer : quiz du jour, affiché « Défi du jour » (testé sur téléphone par l'utilisateur)
+- Base : fichiers SQL 01 à 07 appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
 - Fonction serveur `catalog` déployée, avec « Verify JWT » activé
 - Code sur GitHub (dépôt privé)
 
@@ -31,7 +32,7 @@ Prochaines étapes proposées (montrer le plan avant de coder) :
 1. Profils et amis : pseudo, bio, page de profil, recherche de personnes, suivre
 2. Fil d'activité dans Communauté
 3. XP et badges, calculés côté serveur
-4. Jouer : quiz du jour en cours (voir plus bas), puis d'autres formats de jeu et les défis entre amis
+4. Jouer : un format de défi différent chaque jour (plan à valider), puis les défis entre amis
 5. Abonnements avec RevenueCat
 
 Obligatoire avant le lancement public :
@@ -77,8 +78,8 @@ En pause :
   - `04_episodes.sql`
   - `05_commentaires.sql` (ne plus le relancer : il remettrait ses anciennes règles, remplacées par le 06)
   - `06_reponses.sql`
-- `07_quiz_du_jour.sql` : écrit, PAS ENCORE appliqué. Il peut encore être modifié jusqu'à ce que l'utilisateur confirme l'avoir lancé.
-- Prochain fichier à créer ensuite : `08_...sql`.
+  - `07_quiz_du_jour.sql` (l'utilisateur confirme que le quiz marche ; les six OK n'ont pas été rapportés)
+- Prochain fichier à créer : `08_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
 
 ### Catalogue TMDB
