@@ -31,7 +31,7 @@ Prochaines étapes proposées (montrer le plan avant de coder) :
 1. Profils et amis : pseudo, bio, page de profil, recherche de personnes, suivre
 2. Fil d'activité dans Communauté
 3. XP et badges, calculés côté serveur
-4. Quiz quotidiens et défis entre amis
+4. Jouer : quiz du jour en cours (voir plus bas), puis d'autres formats de jeu et les défis entre amis
 5. Abonnements avec RevenueCat
 
 Obligatoire avant le lancement public :
@@ -41,6 +41,11 @@ Obligatoire avant le lancement public :
 - Mot de passe oublié
 - Suppression de compte
 - Politique de confidentialité
+- Environ 150 questions de quiz validées (30 jours sans répétition)
+
+Obligatoire avant le lancement américain :
+
+- Changement de jour du quiz et de la série : il suit l'heure UTC, donc nouveau quiz à 1 h en France et 19 h à New York l'hiver (2 h et 20 h l'été). À corriger.
 
 En pause :
 
@@ -72,7 +77,8 @@ En pause :
   - `04_episodes.sql`
   - `05_commentaires.sql` (ne plus le relancer : il remettrait ses anciennes règles, remplacées par le 06)
   - `06_reponses.sql`
-- Prochain fichier à créer : `07_...sql`.
+- `07_quiz_du_jour.sql` : écrit, PAS ENCORE appliqué. Il peut encore être modifié jusqu'à ce que l'utilisateur confirme l'avoir lancé.
+- Prochain fichier à créer ensuite : `08_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
 
 ### Catalogue TMDB
@@ -93,6 +99,17 @@ En pause :
 
 - Filtres : type, tri (Populaires, Nouveautés, Mieux notés, Bientôt) et genre. Les clés sont écrites à deux endroits, à garder identiques : `lib/discoverFilters.ts` et `supabase/functions/catalog`.
 - Historique de recherche : gardé sur le téléphone seulement, 10 recherches au maximum, séparé par compte.
+
+### Quiz du jour (choix validés)
+
+- 5 questions par jour, les mêmes pour tous, 20 secondes chacune (+ 2 s de marge réseau), un seul essai. 5 XP par bonne réponse, + 5 si tout est juste : 30 XP au maximum.
+- Les bonnes réponses ne partent jamais vers l'app avant la réponse du joueur. L'ordre des choix est mélangé par le serveur pour chaque joueur, sans jamais envoyer la place de la bonne réponse.
+- Le chronomètre démarre à la première livraison de la question et ne repart jamais.
+- Les fonctions du quiz renvoient un `status` au lieu de provoquer une erreur : une erreur annulerait la trace de l'appel refusé (limite : 30 appels par minute).
+- **Claude ne passe JAMAIS une question à « validée »** : seul l'utilisateur le fait, après avoir ouvert la source.
+- Chaque brouillon a un lien vers une source réellement consultée. Un fait non vérifié ne s'écrit pas. Ni citation, ni affiche, ni spoil.
+- Les questions sont dans `supabase/content`, pas dans les migrations. Statuts : brouillon, validée, retirée.
+- D'autres formats de jeu et d'autres langues viendront : colonnes `game_type`, `format`, `locale` et `theme_id` déjà prévues. La table `themes` est vide pour l'instant.
 
 ## Vérification
 

@@ -1,0 +1,175 @@
+-- =====================================================================
+-- TV WATCH PARTY - Quiz du jour : 35 questions à relire (paquet 1)
+-- À coller dans Supabase > SQL Editor > New query, puis Run.
+-- À lancer APRÈS le fichier 07_quiz_du_jour.sql.
+--
+-- Toutes les questions arrivent en "brouillon" : aucune ne peut sortir tant
+-- que tu ne l'as pas validée toi-même.
+--
+-- Pour chaque question, dans Table Editor > quiz_questions :
+--   1. ouvre le lien de la colonne source_url ;
+--   2. vérifie la question, la bonne réponse, les trois mauvaises et l'explication ;
+--   3. si tout est juste, écris validée (avec l'accent) dans la colonne status.
+--
+-- À lancer une seule fois. Relancé sans changement, il n'ajoute rien ; mais si tu
+-- as reformulé une question entre-temps, l'ancienne version reviendrait en brouillon.
+-- =====================================================================
+
+insert into public.quiz_questions
+  (question, correct_answer, wrong_answer_1, wrong_answer_2, wrong_answer_3, explanation, source_url)
+values
+-- ---------- Histoire du cinéma ----------
+('En quelle année a eu lieu à Paris la première projection payante du Cinématographe des frères Lumière ?',
+ '1895', '1875', '1905', '1915',
+ 'Elle s’est tenue le 28 décembre 1895 au Salon indien du Grand Café, boulevard des Capucines.',
+ 'https://fr.wikipedia.org/wiki/Salon_indien_du_Grand_Caf%C3%A9'),
+('Quel film a reçu le tout premier Oscar du meilleur film ?',
+ 'Les Ailes', 'Casablanca', 'Autant en emporte le vent', 'Ben-Hur',
+ 'Ce film muet de William A. Wellman a été récompensé lors de la première cérémonie, le 16 mai 1929.',
+ 'https://fr.wikipedia.org/wiki/Les_Ailes_(film,_1927)'),
+('Quel est le premier film parlant réalisé par Charlie Chaplin ?',
+ 'Le Dictateur', 'La Ruée vers l’or', 'Les Lumières de la ville', 'Le Kid',
+ 'Cette satire est sortie en 1940.',
+ 'https://fr.wikipedia.org/wiki/Le_Dictateur'),
+('Qui a réalisé le film muet de science-fiction Metropolis, sorti en 1927 ?',
+ 'Fritz Lang', 'Friedrich Wilhelm Murnau', 'Ernst Lubitsch', 'Georg Wilhelm Pabst',
+ 'Il a coécrit le scénario avec Thea von Harbou, autrice du roman d’origine.',
+ 'https://fr.wikipedia.org/wiki/Metropolis_(film,_1927)'),
+('Dans quelle ville se trouvent les studios de cinéma Cinecittà ?',
+ 'Rome', 'Milan', 'Venise', 'Naples',
+ 'Fondés en 1937, ces studios ont notamment accueilli les tournages de Federico Fellini.',
+ 'https://fr.wikipedia.org/wiki/Cinecitt%C3%A0'),
+('En quelle année s’est tenue la première cérémonie des César du cinéma ?',
+ '1976', '1956', '1966', '1986',
+ 'Elle a eu lieu le 3 avril 1976.',
+ 'https://fr.wikipedia.org/wiki/C%C3%A9sar_du_cin%C3%A9ma'),
+('Quel festival de cinéma décerne le Lion d’or ?',
+ 'La Mostra de Venise', 'Le Festival de Cannes', 'La Berlinale', 'Le Festival de Locarno',
+ 'Son nom renvoie au lion de saint Marc, emblème de la ville de Venise.',
+ 'https://fr.wikipedia.org/wiki/Lion_d%27or'),
+
+-- ---------- Films ----------
+('Qui a réalisé Les Dents de la mer, sorti en 1975 ?',
+ 'Steven Spielberg', 'George Lucas', 'Francis Ford Coppola', 'Martin Scorsese',
+ 'Le film est adapté d’un roman de Peter Benchley publié en 1974.',
+ 'https://fr.wikipedia.org/wiki/Les_Dents_de_la_mer'),
+('Qui a réalisé Psychose, sorti en 1960 ?',
+ 'Alfred Hitchcock', 'Orson Welles', 'Billy Wilder', 'John Huston',
+ 'Ce film en noir et blanc s’inspire d’un roman de Robert Bloch.',
+ 'https://fr.wikipedia.org/wiki/Psychose_(film)'),
+('Quel romancier a coécrit avec Stanley Kubrick le scénario de 2001, l’Odyssée de l’espace ?',
+ 'Arthur C. Clarke', 'Isaac Asimov', 'Philip K. Dick', 'Ray Bradbury',
+ 'Le scénario s’inspire de deux de ses nouvelles. Il a écrit le roman du même nom pendant le tournage.',
+ 'https://fr.wikipedia.org/wiki/2001,_l%27Odyss%C3%A9e_de_l%27espace'),
+('Qui a composé la musique du film Le Bon, la Brute et le Truand ?',
+ 'Ennio Morricone', 'Nino Rota', 'John Williams', 'Hans Zimmer',
+ 'Ce western de Sergio Leone est sorti en 1966. Les deux hommes travaillaient régulièrement ensemble.',
+ 'https://fr.wikipedia.org/wiki/Le_Bon,_la_Brute_et_le_Truand'),
+('Dans quel pays a été tournée la trilogie Le Seigneur des anneaux de Peter Jackson ?',
+ 'La Nouvelle-Zélande', 'L’Islande', 'L’Écosse', 'Le Canada',
+ 'Le tournage principal des trois films s’est fait en même temps, entre octobre 1999 et décembre 2000.',
+ 'https://fr.wikipedia.org/wiki/Le_Seigneur_des_anneaux_(s%C3%A9rie_de_films)'),
+('Quel film de Bong Joon-ho a remporté la Palme d’or au Festival de Cannes 2019 ?',
+ 'Parasite', 'Memories of Murder', 'The Host', 'Snowpiercer',
+ 'Le film a aussi remporté l’Oscar du meilleur film.',
+ 'https://fr.wikipedia.org/wiki/Parasite_(film,_2019)'),
+('Dans quel quartier de Paris travaille l’héroïne du film Le Fabuleux Destin d’Amélie Poulain ?',
+ 'Montmartre', 'Le Marais', 'Belleville', 'Montparnasse',
+ 'Amélie y est serveuse au Café des 2 Moulins. Le film de Jean-Pierre Jeunet est sorti en 2001.',
+ 'https://fr.wikipedia.org/wiki/Le_Fabuleux_Destin_d%27Am%C3%A9lie_Poulain'),
+('Quel duo a réalisé la comédie dramatique Intouchables, sortie en 2011 ?',
+ 'Éric Toledano et Olivier Nakache', 'Jean-Pierre et Luc Dardenne', 'Marc Caro et Jean-Pierre Jeunet', 'Gustave Kervern et Benoît Delépine',
+ 'Le film s’inspire de l’histoire vraie de Philippe Pozzo di Borgo.',
+ 'https://fr.wikipedia.org/wiki/Intouchables_(film)'),
+('Pour quel film Jean Dujardin a-t-il reçu l’Oscar du meilleur acteur ?',
+ 'The Artist', 'OSS 117 : Le Caire, nid d’espions', 'Brice de Nice', 'Les Petits Mouchoirs',
+ 'Il est le premier acteur français à recevoir ce prix, en 2012, pour ce film de Michel Hazanavicius.',
+ 'https://fr.wikipedia.org/wiki/Jean_Dujardin'),
+('Quel cinéaste a signé Les Quatre Cents Coups, sorti en 1959 ?',
+ 'François Truffaut', 'Jean-Luc Godard', 'Claude Chabrol', 'Éric Rohmer',
+ 'Ce film emblématique de la Nouvelle Vague a révélé le réalisateur au grand public.',
+ 'https://fr.wikipedia.org/wiki/Les_Quatre_Cents_Coups'),
+
+-- ---------- Animation ----------
+('Quel est le premier long métrage d’animation des studios Disney ?',
+ 'Blanche-Neige et les Sept Nains', 'Pinocchio', 'Fantasia', 'Bambi',
+ 'Il est sorti le 21 décembre 1937 et s’inspire d’un conte des frères Grimm.',
+ 'https://fr.wikipedia.org/wiki/Blanche-Neige_et_les_Sept_Nains'),
+('Quel est le premier long métrage en images de synthèse des studios Pixar ?',
+ 'Toy Story', '1001 Pattes', 'Monstres et Cie', 'Le Monde de Nemo',
+ 'Réalisé par John Lasseter, il est sorti en 1995.',
+ 'https://fr.wikipedia.org/wiki/Toy_Story'),
+('Avec quel autre réalisateur Hayao Miyazaki a-t-il fondé le studio Ghibli en 1985 ?',
+ 'Isao Takahata', 'Satoshi Kon', 'Mamoru Hosoda', 'Makoto Shinkai',
+ 'Le studio d’animation japonais a été créé en juin 1985.',
+ 'https://fr.wikipedia.org/wiki/Studio_Ghibli'),
+('De quel auteur la série animée One Piece adapte-t-elle le manga ?',
+ 'Eiichirō Oda', 'Akira Toriyama', 'Masashi Kishimoto', 'Tite Kubo',
+ 'Le manga paraît au Japon depuis le 22 juillet 1997 dans le magazine Weekly Shōnen Jump.',
+ 'https://fr.wikipedia.org/wiki/One_Piece'),
+('Quel studio d’animation a réalisé l’adaptation en anime de Naruto ?',
+ 'Pierrot', 'Toei Animation', 'Madhouse', 'Bones',
+ 'La série est tirée du manga de Masashi Kishimoto et a été diffusée sur TV Tokyo.',
+ 'https://fr.wikipedia.org/wiki/Naruto'),
+('Qui est le créateur de la série animée Les Simpson ?',
+ 'Matt Groening', 'Seth MacFarlane', 'Mike Judge', 'Trey Parker',
+ 'La série est diffusée depuis le 17 décembre 1989 sur le réseau américain Fox.',
+ 'https://fr.wikipedia.org/wiki/Les_Simpson'),
+
+-- ---------- Séries ----------
+('Qui a créé la série Breaking Bad ?',
+ 'Vince Gilligan', 'David Chase', 'David Simon', 'Matthew Weiner',
+ 'La série compte 62 épisodes, diffusés de 2008 à 2013 sur la chaîne américaine AMC.',
+ 'https://fr.wikipedia.org/wiki/Breaking_Bad'),
+('Qui a créé la série espagnole La casa de papel ?',
+ 'Álex Pina', 'Álex de la Iglesia', 'Pedro Almodóvar', 'Alejandro Amenábar',
+ 'Avant d’arriver sur Netflix, elle a d’abord été diffusée en Espagne sur la chaîne Antena 3.',
+ 'https://fr.wikipedia.org/wiki/La_casa_de_papel'),
+('Quel réalisateur sud-coréen a créé la série Squid Game ?',
+ 'Hwang Dong-hyeok', 'Bong Joon-ho', 'Park Chan-wook', 'Yeon Sang-ho',
+ 'La série a été diffusée sur Netflix de 2021 à 2025.',
+ 'https://fr.wikipedia.org/wiki/Squid_Game'),
+('De quel écrivain la série Game of Thrones adapte-t-elle les romans ?',
+ 'George R. R. Martin', 'J. R. R. Tolkien', 'Robin Hobb', 'Terry Pratchett',
+ 'La série a été créée par David Benioff et D. B. Weiss, et diffusée sur HBO de 2011 à 2019.',
+ 'https://fr.wikipedia.org/wiki/Game_of_Thrones'),
+('Quel acteur joue Sherlock Holmes dans la série Sherlock de la BBC, lancée en 2010 ?',
+ 'Benedict Cumberbatch', 'Martin Freeman', 'David Tennant', 'Matt Smith',
+ 'La série transpose à notre époque les aventures écrites par Arthur Conan Doyle.',
+ 'https://fr.wikipedia.org/wiki/Sherlock_(s%C3%A9rie_t%C3%A9l%C3%A9vis%C3%A9e)'),
+('Dans quelle ville fictive se déroule la série Stranger Things ?',
+ 'Hawkins', 'Twin Peaks', 'Sunnydale', 'Riverdale',
+ 'Cette petite ville imaginaire est située dans l’Indiana. La série a été créée par les frères Duffer.',
+ 'https://fr.wikipedia.org/wiki/Stranger_Things'),
+('Sur quelle chaîne la série Kaamelott a-t-elle été diffusée de 2005 à 2009 ?',
+ 'M6', 'TF1', 'France 2', 'Canal+',
+ 'La série compte 458 épisodes. Alexandre Astier en est l’un des créateurs.',
+ 'https://fr.wikipedia.org/wiki/Kaamelott'),
+('Comment s’appelle le personnage joué par Omar Sy dans la série Lupin ?',
+ 'Assane Diop', 'Youssef Guédira', 'Benjamin Férel', 'Driss Bassari',
+ 'Diffusée sur Netflix depuis 2021, la série s’inspire de l’univers créé par Maurice Leblanc.',
+ 'https://fr.wikipedia.org/wiki/Lupin_(s%C3%A9rie_t%C3%A9l%C3%A9vis%C3%A9e,_2021)'),
+('De quel pays vient la série de science-fiction Dark ?',
+ 'L’Allemagne', 'Le Danemark', 'La Suède', 'La Pologne',
+ 'Elle compte vingt-six épisodes, diffusés sur Netflix de 2017 à 2020.',
+ 'https://fr.wikipedia.org/wiki/Dark_(s%C3%A9rie_t%C3%A9l%C3%A9vis%C3%A9e)'),
+('Dans quel service de renseignement français travaillent les personnages du Bureau des légendes ?',
+ 'La DGSE', 'La DGSI', 'La DRSD', 'Tracfin',
+ 'La série d’Éric Rochant suit un département imaginaire qui dirige des agents clandestins.',
+ 'https://fr.wikipedia.org/wiki/Le_Bureau_des_l%C3%A9gendes'),
+('La vie de quelle reine la série The Crown raconte-t-elle ?',
+ 'Élisabeth II', 'Victoria', 'Élisabeth Ire', 'Marie Stuart',
+ 'Créée par Peter Morgan, la série compte 60 épisodes répartis en six saisons.',
+ 'https://fr.wikipedia.org/wiki/The_Crown_(s%C3%A9rie_t%C3%A9l%C3%A9vis%C3%A9e)'),
+('Dans la série Doctor Who, à quoi ressemble le TARDIS vu de l’extérieur ?',
+ 'À une cabine de police', 'À un ascenseur', 'À une horloge géante', 'À un wagon de métro',
+ 'Cette machine sert à voyager dans l’espace et dans le temps.',
+ 'https://fr.wikipedia.org/wiki/TARDIS')
+on conflict do nothing;
+
+-- ---------- Vérification (lecture seule) ----------
+-- Attendu : 35 brouillons (et 0 validée tant que tu n'as rien relu).
+select count(*) filter (where status = 'brouillon') as brouillons,
+       count(*) filter (where status = 'validée')   as validees,
+       count(*) filter (where status = 'retirée')   as retirees
+from public.quiz_questions;
