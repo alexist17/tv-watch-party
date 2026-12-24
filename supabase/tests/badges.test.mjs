@@ -1,4 +1,4 @@
-// Tests des badges (fichier SQL 09d).
+// Tests des badges (fichiers SQL 09d et 09e).
 // Lancer avec : npm run test:db
 
 import { PGlite } from '@electric-sql/pglite';
@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, test } from 'node:test';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const files = readdirSync(new URL('../migrations/', import.meta.url)).filter((name) => name.endsWith('.sql')).sort();
 const SQL_09D = read('migrations/09d_badges.sql');
+const SQL_09E = read('migrations/09e_limite_badges.sql');
 const ALICE = '11111111-1111-1111-1111-111111111111';
 const BOB = '22222222-2222-2222-2222-222222222222';
 const DENIED = /permission denied/;
@@ -242,4 +243,16 @@ test('sur une base déjà utilisée : badges mérités donnés, huit « OK », d
   const photo = await rows('select * from public.user_badges order by badge_id');
   assert.deepEqual((await db.exec(SQL_09D)).at(-1).rows.map((r) => r.resultat), Array(8).fill('OK'));
   assert.deepEqual(await rows('select * from public.user_badges order by badge_id'), photo);
+});
+
+test('my_badges : 20 appels par minute, puis une liste vide ; les autres ne sont pas gênés', async () => {
+  const count = async (user) => (await as(user, 'select * from public.my_badges()')).length;
+  for (let i = 1; i <= 20; i++) assert.equal(await count(ALICE), 7);
+  assert.equal(await count(ALICE), 0);
+  assert.equal(await count(BOB), 7);
+  await follow(ALICE, films(1, 1), 'watchlist'); // les badges se gagnent quand même
+  assert.deepEqual(await earned(ALICE), ['premier_titre']);
+  await db.exec("update public.rate_events set created_at = created_at - interval '61 seconds'");
+  assert.equal(await count(ALICE), 7);
+  assert.deepEqual((await db.exec(SQL_09E)).at(-1).rows.map((r) => r.resultat), ['OK', 'OK', 'OK']);
 });
