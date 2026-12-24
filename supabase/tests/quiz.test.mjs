@@ -1,4 +1,6 @@
-// Tests de sécurité du quiz du jour (fichier SQL 07).
+// Tests de sécurité de l'ancien quiz du jour (fichier SQL 07).
+// Le fichier 08 l'a remplacé : ces tests s'arrêtent donc au fichier 07.
+// Le moteur actuel est testé dans arena.test.mjs.
 // Lancer avec : npm run test:db
 //
 // Même principe que discussions.test.mjs : une base temporaire en mémoire, les
@@ -10,7 +12,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url);
-const files = readdirSync(MIGRATIONS).filter((name) => name.endsWith('.sql')).sort();
+const files = readdirSync(MIGRATIONS).filter((name) => name.endsWith('.sql') && name < '08').sort();
 const readSql = (name) => readFileSync(new URL(name, MIGRATIONS), 'utf8');
 
 const ALICE = '11111111-1111-1111-1111-111111111111';
@@ -468,7 +470,7 @@ describe('Brouillons', () => {
       const sql = readFileSync(new URL(name, CONTENT), 'utf8').replace(/--.*/g, '');
       assert.doesNotMatch(sql, /update|set\s+status/i);
     }
-    for (const name of files) assert.doesNotMatch(readSql(name), /set\s+status\s*=\s*'validée'/i);
+    for (const name of readdirSync(MIGRATIONS)) assert.doesNotMatch(readSql(name), /set\s+status\s*=\s*'validée'/i);
   });
 });
 

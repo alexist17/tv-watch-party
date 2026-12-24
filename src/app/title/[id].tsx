@@ -17,7 +17,7 @@ import { SeriesSeasons } from '../../../lib/SeriesSeasons';
 import { colors } from '../../../lib/theme';
 
 const STATUS_LABELS = {
-  watchlist: 'Dans votre watchlist',
+  watchlist: 'Dans ta watchlist',
   watching: 'En cours',
   completed: 'Vu',
   dropped: 'Abandonné',
@@ -92,8 +92,8 @@ export default function TitleDetails() {
       return;
     }
     const message = title && isSeries(title)
-      ? 'La série quittera votre liste. Vos épisodes vus et vos notes seront conservés.'
-      : 'Votre suivi et votre note pour ce film seront supprimés.';
+      ? 'La série quittera ta liste. Tes épisodes vus et tes notes seront conservés.'
+      : 'Ton suivi et ta note pour ce film seront supprimés.';
     Alert.alert('Retirer ce titre ?', message, [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Retirer', style: 'destructive', onPress: confirmRemove },
@@ -150,11 +150,11 @@ export default function TitleDetails() {
           ) : upcomingFilm ? (
             <View style={s.card}>
               <Text style={s.text}>
-                Sortie prévue le {formatDate(title.release_date!)}. Vous pourrez noter ce film et en discuter après sa sortie.
+                Sortie prévue le {formatDate(title.release_date!)}. Tu pourras noter ce film et en discuter après sa sortie.
               </Text>
             </View>
           ) : (
-            <RatingPicker label="Notez ce film" hint="Noter un film le marque comme vu."
+            <RatingPicker label="Note ce film" hint="Noter un film le marque comme vu."
               value={entry?.rating ?? null} disabled={busy} onChange={rate} />
           )}
 

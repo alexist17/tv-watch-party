@@ -10,14 +10,14 @@ export default function Login() {
 
   async function submit() {
     if (!email.includes('@') || password.length < 8) {
-      Alert.alert('Vérifiez vos informations', 'Email valide et mot de passe de 8 caractères minimum.');
+      Alert.alert('Vérifie tes informations', 'Email valide et mot de passe de 8 caractères minimum.');
       return;
     }
     setBusy(true);
     if (mode === 'signup') {
       const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
       if (error) Alert.alert('Inscription impossible', error.message);
-      else if (!data.session) Alert.alert('Presque fini', 'Confirmez votre adresse via l’email que nous venons de vous envoyer, puis connectez-vous.');
+      else if (!data.session) Alert.alert('Presque fini', 'Confirme ton adresse via l’email que nous venons de t’envoyer, puis connecte-toi.');
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) Alert.alert('Connexion impossible', error.message);
@@ -28,7 +28,7 @@ export default function Login() {
   return (
     <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Text style={s.title}>TV Watch Party</Text>
-      <Text style={s.subtitle}>{mode === 'signin' ? 'Content de vous revoir' : 'Créez votre compte'}</Text>
+      <Text style={s.subtitle}>{mode === 'signin' ? 'Content de te revoir' : 'Crée ton compte'}</Text>
       <TextInput style={s.input} placeholder="Email" placeholderTextColor="#8b8fa3"
         autoCapitalize="none" keyboardType="email-address" autoComplete="email"
         value={email} onChangeText={setEmail} />

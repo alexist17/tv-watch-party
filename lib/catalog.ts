@@ -27,7 +27,7 @@ export const MEDIA_LABELS: Record<MediaType, string> = {
   documentary: 'Documentaire',
 };
 
-const NETWORK_ERROR = 'Connexion impossible. Vérifiez votre accès à Internet.';
+const NETWORK_ERROR = 'Connexion impossible. Vérifie ton accès à Internet.';
 
 export function posterUrl(path: string | null, size: 'w342' | 'w500') {
   return path ? `https://image.tmdb.org/t/p/${size}${path}` : null;
@@ -50,7 +50,7 @@ export async function invokeCatalog<T>(body: Record<string, unknown>): Promise<T
 
   if (error instanceof FunctionsHttpError) {
     const response = error.context as Response;
-    if (response.status === 401) throw new Error('Votre session a expiré. Reconnectez-vous.');
+    if (response.status === 401) throw new Error('Ta session a expiré. Reconnecte-toi.');
     const details = await response.json().catch(() => null);
     throw new Error(typeof details?.error === 'string' ? details.error : 'Le catalogue est indisponible.');
   }
@@ -86,7 +86,7 @@ export async function fetchEntry(userId: string, titleId: string): Promise<Watch
     .eq('user_id', userId)
     .eq('title_id', titleId)
     .maybeSingle();
-  if (error) throw new Error('Impossible de charger votre liste.');
+  if (error) throw new Error('Impossible de charger ta liste.');
   return data;
 }
 
@@ -103,7 +103,7 @@ export async function saveEntry(userId: string, titleId: string, changes: EntryC
       .maybeSingle();
 
   const updated = await update();
-  if (updated.error) throw new Error('Enregistrement impossible. Réessayez.');
+  if (updated.error) throw new Error('Enregistrement impossible. Réessaie.');
   if (updated.data) return updated.data;
 
   // Rien à mettre à jour : le titre n'est pas encore dans la liste, on l'ajoute.
@@ -119,10 +119,10 @@ export async function saveEntry(userId: string, titleId: string, changes: EntryC
     const retried = await update();
     if (retried.data) return retried.data;
   }
-  throw new Error('Enregistrement impossible. Réessayez.');
+  throw new Error('Enregistrement impossible. Réessaie.');
 }
 
 export async function removeEntry(entryId: string) {
   const { error } = await supabase.from('watch_entries').delete().eq('id', entryId);
-  if (error) throw new Error('Suppression impossible. Réessayez.');
+  if (error) throw new Error('Suppression impossible. Réessaie.');
 }

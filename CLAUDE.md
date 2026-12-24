@@ -62,6 +62,7 @@ En pause :
 
 ### Façon de travailler
 
+- L'app tutoie l'utilisateur partout.
 - L'utilisateur est débutant : expliquer en français simple, une étape à la fois.
 - Demander avant toute action risquée.
 - Faire un commit Git après chaque étape terminée.
@@ -78,8 +79,9 @@ En pause :
   - `04_episodes.sql`
   - `05_commentaires.sql` (ne plus le relancer : il remettrait ses anciennes règles, remplacées par le 06)
   - `06_reponses.sql`
-  - `07_quiz_du_jour.sql` (l'utilisateur confirme que le quiz marche ; les six OK n'ont pas été rapportés)
-- Prochain fichier à créer : `08_...sql`.
+  - `07_quiz_du_jour.sql` (l'utilisateur confirme que le quiz marche). Ne plus le relancer après le 08 : il rouvrirait l'ancien quiz.
+- `08_moteur_defis.sql` : écrit, PAS ENCORE appliqué. Modifiable jusqu'à ce que l'utilisateur confirme l'avoir lancé.
+- Prochain fichier à créer ensuite : `09_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
 
 ### Catalogue TMDB
@@ -116,7 +118,27 @@ En pause :
 
 - Cahier des charges complet : `docs/ARENA_SPEC.md`. Le lire avant tout travail sur les ligues, les défis ou les mini-jeux.
 - Catalogue de thèmes : `catalogue-themes.csv`. Ne charger aucun thème sans demande de l'utilisateur.
-- État : plan de la phase 1 à valider. Ne rien coder avant l'accord de l'utilisateur.
+- Phase 1 validée, en 5 étapes, une à la fois, avec essai sur téléphone entre chaque : 1. moteur de défis (08), 2. La Frise et « Lequel d'abord ? » (09), 3. ligues (10), 4. saisons (11), 5. classements (12).
+- État : étape 1 écrite (`08_moteur_defis.sql`), à relire et lancer par l'utilisateur.
+
+Décisions prises avec l'utilisateur, en plus du cahier des charges :
+
+- Bêta privée avec 3 thèmes : Marvel, DC, Disney. Marques vérifiées par un juriste avant l'ouverture au public. Aucune marque dans le nom de l'app ni dans les textes des boutiques d'applications.
+- Un même format peut revenir deux jours de suite seulement si aucun autre n'est prêt (défi commun et ligues).
+- Défi commun : quiz à 5 questions.
+- Ligues : 1 ou 2 tentatives classées tant que la vidéo n'est pas branchée ; 5 ligues au maximum par joueur ; les 2 plus mauvais jours d'une saison ne comptent pas ; ligues publiques en phase 2.
+- Récompenses de saison : 3 membres ayant joué au moins 7 jours, avec un compte de plus de 7 jours.
+- Difficulté = temps par question (25, 20 ou 15 s), pas des questions différentes.
+- Un thème sans films à classer (Friends, Prison Break) doit être combiné avec un thème qui en a.
+- Pas de « Qui a dit ça ? » (citations) ni de « Qui meurt ? » (spoil).
+- Deux membres qui se bloquent : « Joueur masqué », scores conservés. Invitation par code au début.
+
+Moteur de défis :
+
+- Côté serveur : calendrier `arena_challenges`, parties `arena_attempts`, réponses `arena_answers`. Ajouter un jeu = une ligne dans `arena_formats` + cinq fonctions `arena_<jeu>_draw/_shuffle/_view/_grade/_reveal`.
+- Côté app : `lib/arena`. Ajouter un jeu = son fichier + une ligne dans `games.ts`.
+- Les fonctions internes commencent par `arena_` et sont interdites à l'app.
+- Anciennes tables du quiz (`daily_questions`, `quiz_answers`) : gardées jusqu'à ce que l'utilisateur ait testé sur son téléphone et donné son accord pour les supprimer.
 - Le jour du défi suit l'heure UTC : à rendre dépendant du fuseau du joueur avant d'ouvrir aux États-Unis.
 
 ## Vérification

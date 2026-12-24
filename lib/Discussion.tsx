@@ -20,8 +20,8 @@ const SORTS: { sort: CommentSort; label: string }[] = [
 // Faux texte affiché flouté. Les vrais commentaires ne sont jamais envoyés
 // au téléphone avant que l'épisode ou le film soit marqué comme vu.
 const FAKE_COMMENTS = [
-  'Vous lirez ce commentaire quand vous aurez tout regardé',
-  'Patience, la discussion vous attend ici',
+  'Tu liras ce commentaire quand tu auras tout regardé',
+  'Patience, la discussion t’attend ici',
   'Encore un peu de courage avant de tout savoir',
 ];
 
@@ -125,7 +125,7 @@ export function Discussion({ kind, id, seen, busy, onSeen, onComposerFocus }: Di
   function askBlock(comment: Comment) {
     Alert.alert(
       `Bloquer @${comment.username} ?`,
-      'Vous ne verrez plus vos commentaires ni vos réactions, dans les deux sens. Vous pourrez débloquer cette personne depuis votre profil.',
+      'Vous ne verrez plus vos commentaires ni vos réactions, dans les deux sens. Tu pourras débloquer cette personne depuis ton profil.',
       [
         { text: 'Annuler', style: 'cancel' },
         {
@@ -152,7 +152,7 @@ export function Discussion({ kind, id, seen, busy, onSeen, onComposerFocus }: Di
         <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           {FAKE_COMMENTS.map((text) => <Text key={text} style={s.blurred} numberOfLines={1}>{text}</Text>)}
         </View>
-        <Text style={s.hint}>Pour éviter les spoils, la discussion s’ouvre quand vous avez vu {thing}.</Text>
+        <Text style={s.hint}>Pour éviter les spoils, la discussion s’ouvre quand tu as vu {thing}.</Text>
         <Pressable style={[s.button, busy && s.disabled]} disabled={busy} onPress={onSeen} accessibilityRole="button">
           <Text style={s.buttonText}>J’ai vu {thing}</Text>
         </Pressable>
@@ -181,11 +181,11 @@ export function Discussion({ kind, id, seen, busy, onSeen, onComposerFocus }: Di
       <View ref={composer}>
         <TextInput style={s.input} value={draft} onChangeText={setDraft} multiline
           onFocus={() => onComposerFocus?.(composer.current)}
-          maxLength={COMMENT_MAX_LENGTH} placeholder={`Que pensez-vous de ${thing} ?`} placeholderTextColor={colors.muted}
-          accessibilityLabel="Votre commentaire" />
+          maxLength={COMMENT_MAX_LENGTH} placeholder={`Que penses-tu de ${thing} ?`} placeholderTextColor={colors.muted}
+          accessibilityLabel="Ton commentaire" />
       </View>
       <Text style={s.hint}>
-        Visible par toutes les personnes qui ont vu {thing}, même si votre profil est privé. Ne dévoilez pas la suite !
+        Visible par toutes les personnes qui ont vu {thing}, même si ton profil est privé. Ne dévoile pas la suite !
         {draft.length > COMMENT_MAX_LENGTH - 100 ? ` (${draft.length}/${COMMENT_MAX_LENGTH})` : ''}
       </Text>
       <Pressable style={[s.button, (waiting || !draft.trim()) && s.disabled]} disabled={waiting || !draft.trim()}

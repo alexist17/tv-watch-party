@@ -31,7 +31,7 @@ export type SeriesStats = {
   votes: number;
 };
 
-const SAVE_ERROR = 'Enregistrement impossible. Réessayez.';
+const SAVE_ERROR = 'Enregistrement impossible. Réessaie.';
 
 export function stillUrl(path: string | null) {
   return path ? `https://image.tmdb.org/t/p/w780${path}` : null;
@@ -102,7 +102,7 @@ export async function fetchWatchedPositions(titleId: string): Promise<Position[]
       .eq('episodes.title_id', titleId)
       .order('episode_id')
       .range(from, from + PAGE - 1);
-    if (error) throw new Error('Impossible de charger votre progression.');
+    if (error) throw new Error('Impossible de charger ta progression.');
     positions.push(...(data as unknown as { episodes: Position }[]).map((row) => row.episodes));
     if (data.length < PAGE) return positions;
   }
@@ -137,7 +137,7 @@ export async function saveEpisode(userId: string, episodeId: string, rating: num
 
 export async function unwatchEpisode(userId: string, episodeId: string) {
   const { error } = await supabase.from('episode_entries').delete().eq('user_id', userId).eq('episode_id', episodeId);
-  if (error) throw new Error('Suppression impossible. Réessayez.');
+  if (error) throw new Error('Suppression impossible. Réessaie.');
 }
 
 // Marque plusieurs épisodes comme vus, sans toucher à ceux qui le sont déjà.

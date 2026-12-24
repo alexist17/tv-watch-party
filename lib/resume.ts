@@ -55,7 +55,7 @@ export async function fetchResume(userId: string): Promise<ResumeItem[]> {
       .order('created_at', { ascending: false })
       .limit(1000),
   ]);
-  if (entries.error || recent.error) throw new Error('Impossible de charger vos séries en cours.');
+  if (entries.error || recent.error) throw new Error('Impossible de charger tes séries en cours.');
 
   const order = [...new Set((recent.data as unknown as { episodes: { title_id: string } }[]).map((r) => r.episodes.title_id))];
   const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
@@ -67,7 +67,7 @@ export async function fetchResume(userId: string): Promise<ResumeItem[]> {
   // Si une série échoue, les autres s'affichent quand même.
   const results = await Promise.allSettled(titles.map(buildItem));
   if (results.length > 0 && results.every((result) => result.status === 'rejected')) {
-    throw new Error('Impossible de charger vos séries en cours.');
+    throw new Error('Impossible de charger tes séries en cours.');
   }
   return results.flatMap((result) => (result.status === 'fulfilled' && result.value ? [result.value] : []));
 }

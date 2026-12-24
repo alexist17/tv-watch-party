@@ -42,7 +42,7 @@ export function ResumeSection({ userId }: { userId: string }) {
         error ? <LoadError message={error} onRetry={() => load(() => true)} /> : <ActivityIndicator color={colors.accent} />
       ) : items.length === 0 ? (
         <View style={s.empty}>
-          <Text style={s.info}>Marquez un premier épisode comme vu : votre série apparaîtra ici.</Text>
+          <Text style={s.info}>Marque un premier épisode comme vu : ta série apparaîtra ici.</Text>
           <Pressable style={s.button} accessibilityRole="button" onPress={() => router.navigate('/discover')}>
             <Text style={s.buttonText}>Trouver une série</Text>
           </Pressable>

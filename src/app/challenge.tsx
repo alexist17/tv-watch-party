@@ -1,32 +1,37 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fetchNextRound } from '../../lib/arena/api';
+import { ChallengeSummary } from '../../lib/arena/ChallengeSummary';
+import { gameFor } from '../../lib/arena/games';
+import { RoundView } from '../../lib/arena/RoundView';
 import { BackButton } from '../../lib/BackButton';
 import { LoadError } from '../../lib/LoadError';
-import { fetchNextQuestion } from '../../lib/quiz';
-import { QuizQuestionView } from '../../lib/QuizQuestionView';
-import { QuizSummaryView } from '../../lib/QuizSummaryView';
 import { colors } from '../../lib/theme';
 
-export default function QuizScreen() {
-  const [step, setStep] = useState<Awaited<ReturnType<typeof fetchNextQuestion>> | null>(null);
+// Joue un défi, quel que soit le jeu : le serveur dit lequel, games.ts donne l'écran.
+export default function ChallengeScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [step, setStep] = useState<Awaited<ReturnType<typeof fetchNextRound>> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
-  // Demande la question suivante, ou le score si la partie est finie.
+  // Demande la manche suivante, ou le score si la partie est finie.
   useEffect(() => {
     let active = true;
     setStep(null);
     setError(null);
-    fetchNextQuestion()
+    fetchNextRound(id)
       .then((found) => active && setStep(found))
       .catch((e: Error) => active && setError(e.message));
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [id, attempt]);
 
   const next = () => setAttempt(attempt + 1);
+  const game = step ? gameFor(step.format) : undefined;
 
   return (
     <SafeAreaView style={s.container}>
@@ -35,15 +40,13 @@ export default function QuizScreen() {
         <LoadError message={error} onRetry={next} />
       ) : !step ? (
         <ActivityIndicator style={s.loading} color={colors.accent} />
+      ) : !game ? (
+        <Text style={s.text}>Mets l’app à jour pour jouer à ce défi.</Text>
       ) : (
         <ScrollView contentContainerStyle={s.content}>
-          {step.status === 'question' ? (
-            <QuizQuestionView key={`${step.day}-${step.position}`} question={step} onNext={next} />
-          ) : step.status === 'finished' ? (
-            <QuizSummaryView summary={step} />
-          ) : (
-            <Text style={s.text}>Pas de quiz aujourd’hui. Revenez demain !</Text>
-          )}
+          {step.status === 'round'
+            ? <RoundView key={step.position} game={game} round={step} onNext={next} />
+            : <ChallengeSummary game={game} summary={step} />}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -54,5 +57,5 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   loading: { flex: 1 },
   content: { padding: 20, paddingBottom: 40 },
-  text: { color: colors.muted, fontSize: 16, textAlign: 'center', marginTop: 40 },
+  text: { color: colors.muted, fontSize: 16, textAlign: 'center', margin: 40 },
 });

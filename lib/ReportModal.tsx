@@ -18,7 +18,7 @@ export function ReportModal({ userId, commentId, onClose }: Props) {
     try {
       await reportComment(userId, commentId, reason, details);
       onClose();
-      Alert.alert('Merci', 'Votre signalement a été envoyé à la modération.');
+      Alert.alert('Merci', 'Ton signalement a été envoyé à la modération.');
     } catch (e) {
       setBusy(false);
       Alert.alert('Oups', (e as Error).message);
@@ -42,7 +42,7 @@ export function ReportModal({ userId, commentId, onClose }: Props) {
             );
           })}
           <TextInput style={s.input} value={details} onChangeText={setDetails} multiline maxLength={1000}
-            placeholder={reason === 'other' ? 'Précisez (obligatoire)' : 'Précisez si vous le souhaitez'}
+            placeholder={reason === 'other' ? 'Précise (obligatoire)' : 'Précise si tu le souhaites'}
             placeholderTextColor={colors.muted} accessibilityLabel="Précisions" />
           <Pressable style={[s.send, (!ready || busy) && s.disabled]} disabled={!ready || busy} onPress={send}
             accessibilityRole="button">

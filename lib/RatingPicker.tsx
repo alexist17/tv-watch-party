@@ -14,7 +14,7 @@ type Props = {
 export function RatingPicker({ label, hint, value, disabled, onChange }: Props) {
   return (
     <View style={s.card}>
-      <Text style={s.title}>{value ? `Votre note : ${value}/10` : label}</Text>
+      <Text style={s.title}>{value ? `Ta note : ${value}/10` : label}</Text>
       <View style={s.ratings}>
         {RATINGS.map((rating) => {
           const selected = rating === value;
@@ -28,7 +28,7 @@ export function RatingPicker({ label, hint, value, disabled, onChange }: Props) 
           );
         })}
       </View>
-      <Text style={s.hint}>{value ? 'Touchez à nouveau votre note pour l’effacer.' : hint}</Text>
+      <Text style={s.hint}>{value ? 'Touche à nouveau ta note pour l’effacer.' : hint}</Text>
     </View>
   );
 }

@@ -5,4 +5,6 @@
   text: '#ffffff',
   muted: '#b5b8cc',
   accent: '#7c5cff',
+  good: '#3ecf8e',
+  bad: '#ff6b6b',
 };

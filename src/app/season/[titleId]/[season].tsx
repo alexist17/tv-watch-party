@@ -101,7 +101,7 @@ export default function SeasonScreen() {
             const own = stats.get(item.id);
             const details = [
               isAired(item) ? null : item.air_date && `Sortie le ${formatDate(item.air_date)}`,
-              own?.my_rating ? `Votre note : ${own.my_rating}/10` : null,
+              own?.my_rating ? `Ta note : ${own.my_rating}/10` : null,
               own?.average != null ? `Communauté : ${formatAverage(own.average)}` : null,
             ].filter(Boolean);
             return (

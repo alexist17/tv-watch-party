@@ -123,7 +123,7 @@ export function CommentThread({ comment, target, userId, reactions, onReplied, o
         <View ref={composer} style={s.composer}>
           <TextInput style={s.input} value={draft} onChangeText={setDraft} multiline autoFocus
             maxLength={COMMENT_MAX_LENGTH} placeholder={`Répondre à @${comment.username}`}
-            placeholderTextColor={colors.muted} accessibilityLabel="Votre réponse"
+            placeholderTextColor={colors.muted} accessibilityLabel="Ta réponse"
             onFocus={() => onComposerFocus?.(composer.current)} />
           <View style={s.composerActions}>
             <Pressable onPress={() => setDraft(null)} hitSlop={8} accessibilityRole="button">

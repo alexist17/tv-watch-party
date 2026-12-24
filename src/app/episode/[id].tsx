@@ -74,7 +74,7 @@ export default function EpisodeScreen() {
       confirm();
       return;
     }
-    Alert.alert('Retirer cet épisode ?', 'Votre note sera supprimée et la discussion sera de nouveau cachée.', [
+    Alert.alert('Retirer cet épisode ?', 'Ta note sera supprimée et la discussion sera de nouveau cachée.', [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Retirer', style: 'destructive', onPress: confirm },
     ]);
@@ -118,7 +118,7 @@ export default function EpisodeScreen() {
 
           {!isAired(episode) ? (
             <View style={s.card}>
-              <Text style={s.text}>Cet épisode n’est pas encore diffusé. Vous pourrez le noter après sa sortie.</Text>
+              <Text style={s.text}>Cet épisode n’est pas encore diffusé. Tu pourras le noter après sa sortie.</Text>
             </View>
           ) : (
             <>
@@ -136,7 +136,7 @@ export default function EpisodeScreen() {
                   <Text style={s.buttonText}>J’ai vu cet épisode</Text>
                 </Pressable>
               )}
-              <RatingPicker label="Notez cet épisode" hint="Noter un épisode le marque comme vu."
+              <RatingPicker label="Note cet épisode" hint="Noter un épisode le marque comme vu."
                 value={stats?.my_rating ?? null} disabled={busy} onChange={save} />
             </>
           )}

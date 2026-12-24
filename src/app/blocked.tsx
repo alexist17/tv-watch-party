@@ -46,7 +46,7 @@ export default function BlockedUsers() {
         <ActivityIndicator color={colors.accent} />
       ) : (
         <FlatList data={users} keyExtractor={(item) => item.user_id} contentContainerStyle={s.list}
-          ListEmptyComponent={<Text style={s.text}>Vous n’avez bloqué personne.</Text>}
+          ListEmptyComponent={<Text style={s.text}>Tu n’as bloqué personne.</Text>}
           renderItem={({ item }) => (
             <View style={s.row}>
               <Text style={s.name}>@{item.username}</Text>

@@ -63,8 +63,10 @@ function columns(target: ReactionTarget) {
 
 function toError(error: PostgrestError, fallback: string) {
   // P0001 = message écrit par notre base, par exemple la limite anti-spam.
+  // Celle-ci est au « vous » dans le fichier 05, qu'on ne modifie plus.
+  if (error.message.startsWith('Vous allez trop vite')) return new Error('Tu vas trop vite. Patiente un peu avant de réessayer.');
   if (error.code === 'P0001') return new Error(error.message);
-  if (error.code === '42501') return new Error('Marquez-le d’abord comme vu.');
+  if (error.code === '42501') return new Error('Marque-le d’abord comme vu.');
   return new Error(fallback);
 }
 
@@ -132,13 +134,13 @@ export async function postComment(
     .insert({ author_id: userId, body, parent_id: parentId, ...columns(target) })
     .select(COMMENT_COLUMNS)
     .single();
-  if (error) throw toError(error, 'Votre commentaire n’a pas été envoyé. Réessayez.');
+  if (error) throw toError(error, 'Ton commentaire n’a pas été envoyé. Réessaie.');
   return (await withUsernames([data]))[0];
 }
 
 export async function deleteComment(id: string) {
   const { error } = await supabase.from('comments').delete().eq('id', id);
-  if (error) throw new Error('Suppression impossible. Réessayez.');
+  if (error) throw new Error('Suppression impossible. Réessaie.');
 }
 
 // Une seule réaction par personne : "current" est la réaction actuelle.
@@ -153,7 +155,7 @@ export async function setReaction(
       ? await table.update({ kind: next }).match(mine)
       : await table.insert({ ...mine, kind: next });
   // 23505 = déjà réagi depuis un autre téléphone : l'écran sera rafraîchi.
-  if (error && error.code !== '23505') throw toError(error, 'Votre réaction n’a pas été enregistrée.');
+  if (error && error.code !== '23505') throw toError(error, 'Ta réaction n’a pas été enregistrée.');
 }
 
 export async function reportComment(userId: string, commentId: string, reason: ReportReason, details: string) {
@@ -164,20 +166,20 @@ export async function reportComment(userId: string, commentId: string, reason: R
     reason,
     details: details.trim() || null,
   });
-  if (error?.code === '23505') throw new Error('Vous avez déjà signalé ce commentaire.');
-  if (error) throw new Error('Signalement impossible. Réessayez.');
+  if (error?.code === '23505') throw new Error('Tu as déjà signalé ce commentaire.');
+  if (error) throw new Error('Signalement impossible. Réessaie.');
 }
 
 // ---------- Blocage ----------
 
 export async function blockUser(userId: string, blockedId: string) {
   const { error } = await supabase.from('blocks').insert({ blocker_id: userId, blocked_id: blockedId });
-  if (error && error.code !== '23505') throw new Error('Blocage impossible. Réessayez.');
+  if (error && error.code !== '23505') throw new Error('Blocage impossible. Réessaie.');
 }
 
 export async function unblockUser(userId: string, blockedId: string) {
   const { error } = await supabase.from('blocks').delete().match({ blocker_id: userId, blocked_id: blockedId });
-  if (error) throw new Error('Déblocage impossible. Réessayez.');
+  if (error) throw new Error('Déblocage impossible. Réessaie.');
 }
 
 export async function fetchBlockedUsers(): Promise<{ user_id: string; username: string }[]> {

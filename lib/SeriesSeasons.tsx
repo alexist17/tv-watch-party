@@ -59,12 +59,12 @@ export function SeriesSeasons({ titleId, onFocus }: { titleId: string; onFocus: 
       {watched && total > 0 ? (
         <View style={s.card}>
           <View style={s.progressHeader}>
-            <Text style={s.progressTitle}>Votre progression</Text>
+            <Text style={s.progressTitle}>Ta progression</Text>
             <Text style={s.percent}>{percent} %</Text>
           </View>
-          <ProgressBar percent={percent} label="Votre progression dans la série" />
+          <ProgressBar percent={percent} label="Ta progression dans la série" />
           <Text style={s.progressText}>
-            {done >= total ? 'Vous êtes à jour, bravo ! 🎉' : `${done} épisode${done > 1 ? 's' : ''} vu${done > 1 ? 's' : ''} sur ${total}`}
+            {done >= total ? 'Tu es à jour, bravo ! 🎉' : `${done} épisode${done > 1 ? 's' : ''} vu${done > 1 ? 's' : ''} sur ${total}`}
           </Text>
         </View>
       ) : null}
@@ -72,7 +72,7 @@ export function SeriesSeasons({ titleId, onFocus }: { titleId: string; onFocus: 
       <View style={s.averages}>
         <View style={s.average}>
           <Text style={s.averageValue}>{stats?.my_average != null ? formatAverage(stats.my_average) : '–'}</Text>
-          <Text style={s.info}>Votre moyenne</Text>
+          <Text style={s.info}>Ta moyenne</Text>
         </View>
         <View style={s.average}>
           <Text style={s.averageValue}>{stats?.average != null ? formatAverage(stats.average) : '–'}</Text>

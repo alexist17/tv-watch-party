@@ -33,13 +33,13 @@ export default function Home() {
           <>
             <Text style={s.streak}>🔥 {data.streak} jour{data.streak > 1 ? 's' : ''} d’affilée</Text>
             <Text style={s.text}>Niveau {data.level} · {data.xp} XP</Text>
-            {!data.already_checked_in && <Text style={s.bonus}>+5 XP pour votre visite du jour</Text>}
+            {!data.already_checked_in && <Text style={s.bonus}>+5 XP pour ta visite du jour</Text>}
           </>
         )}
       </View>
       {session ? <ResumeSection userId={session.user.id} /> : null}
       <View style={s.card}>
-        <Text style={s.text}>Le fil d’activité de vos amis apparaîtra ici dès que vous aurez des amis et des publications.</Text>
+        <Text style={s.text}>Le fil d’activité de tes amis apparaîtra ici dès que tu auras des amis et des publications.</Text>
       </View>
       </ScrollView>
     </SafeAreaView>
