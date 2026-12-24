@@ -1,24 +1,12 @@
 import { TITLE_COLUMNS, type Title } from './catalog';
 import { fetchEpisodes, fetchSeasons, fetchWatchedPositions, type Episode, type Season } from './episodes';
 import { findNextEpisode } from './nextEpisode';
+import { remember } from './remember';
 import { supabase } from './supabase';
 
 export type ResumeItem = { title: Title; next: Episode; done: number; total: number };
 
 const MAX_SERIES = 8;
-const ONE_HOUR = 60 * 60 * 1000;
-
-// Les saisons et épisodes changent rarement : on les garde une heure en mémoire
-// pour ne pas interroger TMDB à chaque retour sur l'accueil.
-const cache = new Map<string, { at: number; value: Promise<unknown> }>();
-function remember<T>(name: string, load: () => Promise<T>): Promise<T> {
-  const found = cache.get(name);
-  if (found && Date.now() - found.at < ONE_HOUR) return found.value as Promise<T>;
-  const value = load();
-  cache.set(name, { at: Date.now(), value });
-  value.catch(() => cache.delete(name)); // une erreur n'est pas gardée
-  return value;
-}
 
 async function buildItem(title: Title): Promise<ResumeItem | null> {
   const [seasons, watched] = await Promise.all([

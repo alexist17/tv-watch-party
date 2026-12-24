@@ -3,11 +3,11 @@
 
 import { PGlite } from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, test } from 'node:test';
+import { files, filesBefore } from './migrations.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const files = readdirSync(new URL('../migrations/', import.meta.url)).filter((name) => name.endsWith('.sql')).sort();
 const SQL_09D = read('migrations/09d_badges.sql');
 const SQL_09E = read('migrations/09e_limite_badges.sql');
 const ALICE = '11111111-1111-1111-1111-111111111111';
@@ -84,9 +84,9 @@ async function playQuiz(user, total, good) {
 }
 
 describe('Gagner un badge', () => {
-  test('au départ : sept badges visibles, aucun gagné, rien à moitié rempli', async () => {
+  test('au départ : huit badges visibles, aucun gagné, rien à moitié rempli', async () => {
     const list = await as(ALICE, 'select * from public.my_badges()');
-    assert.equal(list.length, 7);
+    assert.equal(list.length, 8);
     for (const b of list) assert.deepEqual([b.progress, b.earned_at], [0, null]);
   });
 
@@ -236,7 +236,7 @@ describe('Sécurité', () => {
 
 test('sur une base déjà utilisée : badges mérités donnés, huit « OK », deux lancements sans effet', async () => {
   await db.close();
-  db = await createDatabase(files.filter((name) => name < '09d'));
+  db = await createDatabase(filesBefore('09d'));
   await follow(ALICE, films(1, 10), 'completed');
   assert.deepEqual((await db.exec(SQL_09D)).at(-1).rows.map((r) => r.resultat), Array(8).fill('OK'));
   assert.deepEqual([await earned(ALICE), await earned(BOB)], [['dix_films', 'premier_titre'], []]);
@@ -247,13 +247,13 @@ test('sur une base déjà utilisée : badges mérités donnés, huit « OK », d
 
 test('my_badges : 20 appels par minute, puis une liste vide ; les autres ne sont pas gênés', async () => {
   const count = async (user) => (await as(user, 'select * from public.my_badges()')).length;
-  for (let i = 1; i <= 20; i++) assert.equal(await count(ALICE), 7);
+  for (let i = 1; i <= 20; i++) assert.equal(await count(ALICE), 8);
   assert.equal(await count(ALICE), 0);
-  assert.equal(await count(BOB), 7);
+  assert.equal(await count(BOB), 8);
   await follow(ALICE, films(1, 1), 'watchlist'); // les badges se gagnent quand même
   assert.deepEqual(await earned(ALICE), ['premier_titre']);
   await db.exec("update public.rate_events set created_at = created_at - interval '61 seconds'");
-  assert.equal(await count(ALICE), 7);
+  assert.equal(await count(ALICE), 8);
   assert.deepEqual((await db.exec(SQL_09E)).at(-1).rows.map((r) => r.resultat), ['OK', 'OK', 'OK']);
 });
 
@@ -269,7 +269,7 @@ test('09e relançable : badges gagnés intacts, limite remise après un 09d, ref
   assert.deepEqual(await rows('select * from public.user_badges order by badge_id'), photo);
 
   await db.close();
-  db = await createDatabase(files.filter((name) => name < '09d'));
+  db = await createDatabase(filesBefore('09d'));
   await assert.rejects(db.exec(SQL_09E), /Lance d'abord le fichier 09d_badges\.sql/);
   await db.exec('rollback');
   assert.equal((await rows("select to_regprocedure('public.my_badges()') as f"))[0].f, null);

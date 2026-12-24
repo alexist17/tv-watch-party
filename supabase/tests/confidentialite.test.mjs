@@ -3,11 +3,11 @@
 
 import { PGlite } from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, test } from 'node:test';
+import { files, filesBefore } from './migrations.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const files = readdirSync(new URL('../migrations/', import.meta.url)).filter((name) => name.endsWith('.sql')).sort();
 const SQL_09B = read('migrations/09b_confidentialite.sql');
 const ALICE = '11111111-1111-1111-1111-111111111111';
 const BOB = '22222222-2222-2222-2222-222222222222';
@@ -32,7 +32,7 @@ async function createDatabase(names) {
     insert into public.watch_entries (user_id, title_id, status, rating) select '${ALICE}', id, 'completed', 9 from public.titles;`);
   return base;
 }
-const before = await createDatabase(files.filter((name) => name < '09b')); // la vraie base avant le 09b
+const before = await createDatabase(filesBefore('09b')); // la vraie base avant le 09b
 const model = await createDatabase(files);
 beforeEach(async () => {
   db = await model.clone();

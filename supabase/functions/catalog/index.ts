@@ -4,7 +4,7 @@
 //
 // 1. Elle vérifie que la personne est connectée.
 // 2. Elle interroge TMDB avec une clé secrète, connue du serveur seulement.
-// 3. Elle range les titres et les épisodes dans la base et les renvoie à l'app.
+// 3. Elle range les titres, les épisodes et les acteurs dans la base et les renvoie à l'app.
 //
 // Demandes acceptées (méthode POST) :
 //   { "action": "popular", "page": 1 }
@@ -15,6 +15,8 @@
 //       genre : une clé de la liste GENRES, ou null
 //   { "action": "seasons", "title_id": "..." }                      liste des saisons
 //   { "action": "episodes", "title_id": "...", "season_number": 1 }  épisodes d'une saison
+//   { "action": "cast", "title_id": "..." }                         acteurs principaux d'un titre
+//   { "action": "person", "person_id": "..." }                      un acteur et sa filmographie
 //
 // Secret à créer dans Supabase : TMDB_READ_TOKEN
 // (sur TMDB : "Jeton d'accès en lecture à l'API"). Ne jamais l'écrire ici.
@@ -26,6 +28,8 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 const TMDB_URL = 'https://api.themoviedb.org/3';
 const MAX_PAGE = 50;
 const MAX_QUERY_LENGTH = 100;
+const MAX_CAST = 15; // acteurs affichés sur la fiche d'un titre
+const MAX_FILMOGRAPHY = 100; // les titres les plus connus d'un acteur
 
 // Numéros des genres chez TMDB
 const GENRE_ANIMATION = 16;
@@ -76,6 +80,7 @@ type TmdbItem = {
   genre_ids?: number[];
   popularity?: number;
   vote_average?: number;
+  vote_count?: number;
 };
 
 type TmdbPage = { results?: TmdbItem[]; total_pages?: number };
@@ -92,6 +97,8 @@ type TmdbEpisode = {
   air_date?: string | null;
 };
 
+type TmdbPerson = { id: number; name?: string; profile_path?: string | null; adult?: boolean; order?: number };
+
 type ListRequest = { action: 'popular' | 'search'; query: string; page: number };
 type DiscoverRequest = {
   action: 'discover';
@@ -103,6 +110,7 @@ type DiscoverRequest = {
 type SeriesRequest =
   | { action: 'seasons'; titleId: string }
   | { action: 'episodes'; titleId: string; season: number };
+type PeopleRequest = { action: 'cast'; titleId: string } | { action: 'person'; personId: string };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const UNAVAILABLE = 'Le catalogue est momentanément indisponible.';
@@ -112,13 +120,16 @@ function fail(status: number, message: string) {
 }
 
 // Contrôle ce que l'app envoie. Renvoie null si la demande est incorrecte.
-function readRequest(body: unknown): ListRequest | DiscoverRequest | SeriesRequest | null {
+function readRequest(body: unknown): ListRequest | DiscoverRequest | SeriesRequest | PeopleRequest | null {
   if (typeof body !== 'object' || body === null) return null;
-  const { action, query, page = 1, title_id: titleId, season_number: season } = body as Record<string, unknown>;
+  const { action, query, page = 1, title_id: titleId, season_number: season, person_id: personId } = body as Record<string, unknown>;
 
-  if (action === 'seasons' || action === 'episodes') {
+  if (action === 'person') {
+    return typeof personId === 'string' && UUID.test(personId) ? { action, personId } : null;
+  }
+  if (action === 'seasons' || action === 'episodes' || action === 'cast') {
     if (typeof titleId !== 'string' || !UUID.test(titleId)) return null;
-    if (action === 'seasons') return { action, titleId };
+    if (action !== 'episodes') return { action, titleId };
     if (typeof season !== 'number' || !Number.isInteger(season) || season < 0 || season > 10000) return null;
     return { action, titleId, season };
   }
@@ -245,19 +256,18 @@ async function discoverTitles(request: DiscoverRequest, token: string): Promise<
   };
 }
 
-// Range les titres trouvés dans la base et les renvoie à l'app.
-async function saveTitles(tmdb: TmdbPage, page: number, db: SupabaseClient) {
+// Range des titres dans la base et les renvoie dans le même ordre.
+async function storeTitles(items: TmdbItem[], db: SupabaseClient) {
   // On garde les films et séries (pas les personnes), sans contenu adulte.
   // La Map évite d'enregistrer deux fois le même titre.
   const rows = new Map<string, ReturnType<typeof toRow>>();
-  for (const item of tmdb.results ?? []) {
+  for (const item of items) {
     if ((item.media_type !== 'movie' && item.media_type !== 'tv') || item.adult) continue;
     const row = toRow(item);
     if (row.title) rows.set(row.external_id, row);
   }
 
-  const totalPages = Math.min(tmdb.total_pages ?? 1, MAX_PAGE);
-  if (rows.size === 0) return Response.json({ titles: [], page, total_pages: totalPages });
+  if (rows.size === 0) return [];
 
   const { data, error } = await db
     .from('titles')
@@ -267,8 +277,78 @@ async function saveTitles(tmdb: TmdbPage, page: number, db: SupabaseClient) {
 
   // On remet les titres dans l'ordre choisi par TMDB.
   const order = [...rows.keys()];
-  const titles = data.sort((a, b) => order.indexOf(a.external_id) - order.indexOf(b.external_id));
-  return Response.json({ titles, page, total_pages: totalPages });
+  return data.sort((a, b) => order.indexOf(a.external_id) - order.indexOf(b.external_id));
+}
+
+async function saveTitles(tmdb: TmdbPage, page: number, db: SupabaseClient) {
+  return Response.json({
+    titles: await storeTitles(tmdb.results ?? [], db),
+    page,
+    total_pages: Math.min(tmdb.total_pages ?? 1, MAX_PAGE),
+  });
+}
+
+// ---------- Acteurs ----------
+const PERSON_COLUMNS = 'id, name, profile_path';
+
+// Range des acteurs dans la base et les renvoie dans le même ordre.
+async function storePeople(people: TmdbPerson[], db: SupabaseClient) {
+  const rows = new Map(people.filter((person) => person.name && !person.adult).map((person) => [String(person.id), {
+    provider: 'tmdb',
+    external_id: String(person.id),
+    name: person.name,
+    profile_path: person.profile_path || null,
+    updated_at: new Date().toISOString(),
+  }]));
+  if (rows.size === 0) return [];
+  const { data, error } = await db
+    .from('people')
+    .upsert([...rows.values()], { onConflict: 'provider,external_id' })
+    .select(`external_id, ${PERSON_COLUMNS}`);
+  if (error) throw new Error(`base de données, ${error.code} ${error.message}`);
+  const order = [...rows.keys()];
+  return data
+    .sort((a, b) => order.indexOf(a.external_id) - order.indexOf(b.external_id))
+    .map(({ id, name, profile_path }) => ({ id, name, profile_path }));
+}
+
+async function listPeople(request: PeopleRequest, token: string, db: SupabaseClient) {
+  if (request.action === 'cast') {
+    const { data: title, error } = await db
+      .from('titles').select('external_id').eq('id', request.titleId).maybeSingle();
+    if (error) throw new Error(`base de données, ${error.code} ${error.message}`);
+    const found = /^(movie|tv):(\d+)$/.exec(title?.external_id ?? '');
+    if (!found) return fail(404, 'Titre introuvable.');
+
+    // Pour une série, "aggregate_credits" couvre toutes les saisons.
+    const path = found[1] === 'tv' ? `/tv/${found[2]}/aggregate_credits` : `/movie/${found[2]}/credits`;
+    const tmdb = await askTmdb<{ cast?: TmdbPerson[] }>(path, token);
+    // On n'envoie jamais les noms de personnages : ils peuvent spoiler.
+    const main = (tmdb.cast ?? []).sort((a, b) => (a.order ?? 999) - (b.order ?? 999)).slice(0, MAX_CAST);
+    return Response.json({ cast: await storePeople(main, db) });
+  }
+
+  const { data: known, error } = await db
+    .from('people').select('external_id').eq('id', request.personId).maybeSingle();
+  if (error) throw new Error(`base de données, ${error.code} ${error.message}`);
+  if (!known || !/^\d+$/.test(known.external_id)) return fail(404, 'Acteur introuvable.');
+
+  const tmdb = await askTmdb<TmdbPerson & { combined_credits?: { cast?: TmdbItem[] } }>(
+    `/person/${known.external_id}`, token, { append_to_response: 'combined_credits' });
+  const [person] = await storePeople([tmdb], db);
+  if (!person) return fail(404, 'Acteur introuvable.');
+
+  // Les plus connus d'abord. Sans les journaux et talk-shows, où il est invité.
+  const credits = new Map<string, TmdbItem>();
+  for (const item of tmdb.combined_credits?.cast ?? []) {
+    if ((item.media_type !== 'movie' && item.media_type !== 'tv') || item.adult) continue;
+    if (item.genre_ids?.some((id) => id === GENRE_NEWS || id === GENRE_TALK)) continue;
+    credits.set(`${item.media_type}:${item.id}`, item); // plusieurs rôles dans un même titre = une fois
+  }
+  const best = [...credits.values()]
+    .sort((a, b) => (b.vote_count ?? 0) - (a.vote_count ?? 0))
+    .slice(0, MAX_FILMOGRAPHY);
+  return Response.json({ person, titles: await storeTitles(best, db), total: credits.size });
 }
 
 // ---------- Saisons et épisodes d'une série ----------
@@ -336,11 +416,10 @@ export default {
     try {
       // supabaseAdmin a tous les droits : on ne l'utilise que pour le catalogue.
       const db = ctx.supabaseAdmin as unknown as SupabaseClient;
-      return request.action === 'seasons' || request.action === 'episodes'
-        ? await listSeries(request, token, db)
-        : await saveTitles(
-          request.action === 'discover' ? await discoverTitles(request, token) : await listTitles(request, token),
-          request.page, db);
+      if (request.action === 'cast' || request.action === 'person') return await listPeople(request, token, db);
+      if (request.action === 'seasons' || request.action === 'episodes') return await listSeries(request, token, db);
+      const found = request.action === 'discover' ? await discoverTitles(request, token) : await listTitles(request, token);
+      return await saveTitles(found, request.page, db);
     } catch (error) {
       // Le détail reste dans les journaux du serveur, pas dans l'app.
       console.error('Erreur catalogue :', error instanceof Error ? error.message : error);

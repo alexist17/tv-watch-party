@@ -8,6 +8,7 @@ import { colors } from '../../../lib/theme';
 import { formatAverage } from '../../../lib/episodes';
 import { fetchMyStats } from '../../../lib/library';
 import { LoadError } from '../../../lib/LoadError';
+import { FavoritesRow } from '../../../lib/PeopleRow';
 import { StatTiles } from '../../../lib/StatTiles';
 import { useFocusLoad } from '../../../lib/useFocusLoad';
 import { TmdbAttribution } from '../../../lib/TmdbAttribution';
@@ -32,6 +33,7 @@ export default function Profile() {
         <Text style={s.text}>{session?.user.email}</Text>
       </View>
       {session ? <MyStats userId={session.user.id} /> : null}
+      {session ? <FavoritesRow userId={session.user.id} /> : null}
       <Pressable style={[s.button, s.main]} accessibilityRole="button" onPress={() => router.push('/my-list')}>
         <Text style={s.buttonText}>Ma liste</Text>
       </Pressable>

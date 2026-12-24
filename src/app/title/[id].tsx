@@ -11,6 +11,7 @@ import {
 import { formatDate, today } from '../../../lib/episodes';
 import { DiscussionScroll } from '../../../lib/DiscussionScroll';
 import { LoadError } from '../../../lib/LoadError';
+import { CastRow } from '../../../lib/PeopleRow';
 import { Poster } from '../../../lib/Poster';
 import { RatingPicker } from '../../../lib/RatingPicker';
 import { SeriesSeasons } from '../../../lib/SeriesSeasons';
@@ -177,6 +178,7 @@ export default function TitleDetails() {
             <Text style={s.cardTitle}>Résumé</Text>
             <Text style={s.text}>{title.overview ?? 'Pas de résumé disponible en français.'}</Text>
           </View>
+          <CastRow titleId={id} />
         </DiscussionScroll>
       )}
     </SafeAreaView>

@@ -8,11 +8,11 @@
 
 import { PGlite } from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, test } from 'node:test';
+import { files, filesBefore } from './migrations.mjs';
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url);
-const files = readdirSync(MIGRATIONS).filter((name) => name.endsWith('.sql')).sort();
 const readSql = (name) => readFileSync(new URL(name, MIGRATIONS), 'utf8');
 
 const ALICE = '11111111-1111-1111-1111-111111111111';
@@ -545,7 +545,7 @@ describe('Droits des fonctions', () => {
 describe('Fichiers SQL', () => {
   test('le fichier 05 passe deux fois, garde les données et affiche six OK', async () => {
     await db.close();
-    db = await createDatabase(files.filter((name) => name < '06')); // comme avant le fichier 06
+    db = await createDatabase(filesBefore('06')); // comme avant le fichier 06
     await sees(ALICE);
     await comment(ALICE);
     await react(ALICE);

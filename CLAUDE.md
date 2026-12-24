@@ -21,8 +21,8 @@ En place :
 - Fiches films et séries, saisons, épisodes, notes, progression en pourcentage
 - Discussions par film et par épisode : commentaires, réponses, réactions, tri, signalement, blocage
 - Jouer : quiz du jour, affiché « Défi du jour » (testé sur téléphone par l'utilisateur)
-- Profil : premières stats, « Ma liste » (4 statuts), « Mon historique » ; aperçu sur l'Accueil (codé, à tester sur téléphone)
-- Base : fichiers SQL 01 à 09 appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
+- Profil : premières stats, « Ma liste » (4 statuts), « Mon historique » ; aperçu sur l'Accueil (testé sur téléphone)
+- Base : fichiers SQL 01 à 09, 09b, 09d et 09e appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
 - Fonction serveur `catalog` déployée, avec « Verify JWT » activé
 - Code sur GitHub (dépôt privé)
 
@@ -83,8 +83,8 @@ En pause :
   - `07_quiz_du_jour.sql` (l'utilisateur confirme que le quiz marche). Ne plus le relancer après le 08 : il rouvrirait l'ancien quiz.
   - `08_moteur_defis.sql` (confirmé par l'utilisateur). Ne plus le relancer après le 09 : il remettrait l'ancien tirage du quiz.
   - `09_quiz_dix_questions.sql` (confirmé par l'utilisateur, 8 OK)
-- Écrits et testés, PAS ENCORE appliqués, à lancer dans cet ordre : `09b_confidentialite.sql`, `09d_badges.sql` (relu, ne plus le changer), `09e_limite_badges.sql` (si le 09d est relancé, relancer le 09e juste après).
-- `09c_acteurs.sql` : plan validé, PAS écrit. À lancer après le 09d (il utilise `bulk_status`).
+  - `09b_confidentialite.sql`, `09d_badges.sql`, `09e_limite_badges.sql` (confirmés par l'utilisateur). Si le 09d est relancé, relancer le 09e puis le 09c juste après.
+- `09c_acteurs.sql` : écrit et testé, PAS ENCORE appliqué. À lancer avant de redéployer `catalog`. L'ordre réel de lancement est dans `supabase/tests/migrations.mjs`.
 - `10_frise.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09, quand ses écrans seront prêts dans l'app.
 - Prochain fichier à créer ensuite : `11_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
@@ -128,12 +128,12 @@ En pause :
 
 ### Ordre validé
 
-09b, 09d, 09e, écran Succès (codé : `src/app/badges.tsx`), fiche acteur et 09c, Tendances de la semaine, 10 La Frise, 11 images et Image floue, 12 ligues, 13 saisons, 14 classements.
+Écran Succès (codé : `src/app/badges.tsx`), refonte de Découvrir avec les tendances (plan à valider), fiche acteur et 09c (codés et testés, à activer ensuite), 10 La Frise, 11 images et Image floue, 12 ligues, 13 saisons, 14 classements.
 
-### Fiche acteur et tendances (plan validé, pas codé)
+### Fiche acteur (codée) et tendances (pas codées)
 
 - Fiche acteur : 50 titres par action, 5 actions par heure, aucun XP, un seul résumé d'activité, pas de noms de personnages, attribution TMDB, « Acteur préféré » privé par défaut (table dans le 09c).
-- « Tendances de la semaine », avec « d'après l'intérêt des utilisateurs de TMDB ». Jamais « les plus regardés ». Films et séries séparés, médailles 1-2-3 avec texte alternatif, cache serveur, aucune pub. La doc TMDB propose jour ou semaine, sans filtre par pays, et ne dit pas si c'est mondial : ne pas l'affirmer.
+- « Populaire cette semaine », dans Découvrir, avec « d'après l'intérêt des utilisateurs de TMDB ». Jamais « les plus regardés ». Médailles 1-2-3 avec numéro visible et texte alternatif, puis numéros jusqu'à 10, cache serveur, aucune pub. La doc TMDB propose jour ou semaine, sans filtre par pays, et ne dit pas si c'est mondial : ne pas l'affirmer.
 - Plus tard : « Hype ou déception » (ne pas le dire unique), heures/genres/calendrier, « Ce soir, j'ai 45 minutes », carte de spectateur, collections Oscars et Palme d'or (listes validées à la main), prédictions puis chat.
 
 ### Badges (choix validés, fichier 09d)

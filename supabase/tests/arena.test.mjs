@@ -6,11 +6,11 @@
 
 import { PGlite } from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, test } from 'node:test';
+import { files, filesBefore } from './migrations.mjs';
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url);
-const files = readdirSync(MIGRATIONS).filter((name) => name.endsWith('.sql')).sort();
 const readSql = (name) => readFileSync(new URL(name, MIGRATIONS), 'utf8');
 const SQL_08 = '08_moteur_defis.sql';
 
@@ -362,7 +362,7 @@ describe('Calendrier', () => {
 
   test('plus assez de contenu : repli sur l’autre jeu, même deux jours de suite', async () => {
     await db.close();
-    db = await createDatabase(files.filter((name) => name < '09')); // règle du 08, remplacée par le 09
+    db = await createDatabase(filesBefore('09')); // règle du 08, remplacée par le 09
     await addQuestions(5); // un seul quiz possible en 30 jours
     await addTestGame();
     const formats = await simulate(5);
@@ -386,7 +386,7 @@ describe('Calendrier', () => {
 
   test('pas de question répétée avant 30 jours, ni brouillon, ni retirée, ni thème privé', async () => {
     await db.close();
-    db = await createDatabase(files.filter((name) => name < '09')); // règle du 08, remplacée par le 09
+    db = await createDatabase(filesBefore('09')); // règle du 08, remplacée par le 09
     await addQuestions(5);
     await todayId();
     await db.exec('update public.arena_challenges set day = day - 29');
@@ -493,7 +493,7 @@ describe('Fichier SQL 08 et parties déjà jouées', () => {
   // Une base arrêtée au fichier 07, avec des parties faites dans l'ancien quiz.
   async function legacyDatabase() {
     await db.close();
-    db = await createDatabase(files.filter((name) => name < '08'));
+    db = await createDatabase(filesBefore('08'));
     await addQuestions(10);
     const oldNext = (user) => call(user, 'next_quiz_question()');
     const oldAnswer = (user, position, choice) => call(user, `answer_quiz(${TODAY}, ${position}, ${choice})`);
