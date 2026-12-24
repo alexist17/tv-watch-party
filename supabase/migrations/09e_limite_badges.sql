@@ -2,17 +2,27 @@
 -- TV WATCH PARTY - Schéma partie 9e : limite d'appels de l'écran « Succès »
 -- À coller dans Supabase > SQL Editor > New query, puis Run.
 -- À lancer APRÈS le fichier 09d.
--- Ce fichier peut être lancé plusieurs fois sans erreur.
+-- Ce fichier peut être lancé plusieurs fois sans risque : il ne touche à aucun
+-- badge gagné. Lancé trop tôt (avant le 09d), il s'arrête sans rien changer.
 --
 -- Il remplace seulement la fonction my_badges() : 20 appels par minute et par
 -- personne, avec le même mécanisme que les jeux (table rate_events).
--- Au-delà, elle renvoie une liste vide, sans calcul. Pas d'erreur : une erreur
--- annulerait la trace de l'appel refusé.
+-- Au-delà, elle renvoie une liste vide, sans calcul, et l'app affiche « Réessaie
+-- dans un instant ». Pas d'erreur : elle annulerait la trace de l'appel refusé.
 --
--- Ne plus relancer le fichier 09d après celui-ci : il enlèverait la limite.
+-- Si tu relances un jour le fichier 09d, il enlève la limite : relance alors
+-- celui-ci juste après pour la remettre.
 -- =====================================================================
 
 begin;
+
+do $$
+begin
+  if to_regprocedure('public.award_badges(uuid)') is null
+     or to_regprocedure('public.badge_progress(uuid)') is null then
+    raise exception 'Lance d''abord le fichier 09d_badges.sql. Rien n''a été changé.';
+  end if;
+end $$;
 
 create or replace function public.my_badges()
 returns table (id text, title text, description text, icon text, goal integer, progress integer, earned_at timestamptz)

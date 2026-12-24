@@ -256,3 +256,23 @@ test('my_badges : 20 appels par minute, puis une liste vide ; les autres ne sont
   assert.equal(await count(ALICE), 7);
   assert.deepEqual((await db.exec(SQL_09E)).at(-1).rows.map((r) => r.resultat), ['OK', 'OK', 'OK']);
 });
+
+test('09e relançable : badges gagnés intacts, limite remise après un 09d, refus propre avant le 09d', async () => {
+  const limited = async () => (await rows(`select prosrc like '%rate_events%' as r from pg_proc where oid = 'public.my_badges()'::regprocedure`))[0].r;
+  await follow(ALICE, films(1, 10), 'completed');
+  const photo = await rows('select * from public.user_badges order by badge_id');
+  assert.equal(photo.length, 2);
+  await db.exec(SQL_09D);
+  assert.equal(await limited(), false);
+  for (let i = 0; i < 2; i++) await db.exec(SQL_09E);
+  assert.equal(await limited(), true);
+  assert.deepEqual(await rows('select * from public.user_badges order by badge_id'), photo);
+
+  await db.close();
+  db = await createDatabase(files.filter((name) => name < '09d'));
+  await assert.rejects(db.exec(SQL_09E), /Lance d'abord le fichier 09d_badges\.sql/);
+  await db.exec('rollback');
+  assert.equal((await rows("select to_regprocedure('public.my_badges()') as f"))[0].f, null);
+  await db.exec(SQL_09D); // l'ordre normal marche ensuite
+  assert.deepEqual((await db.exec(SQL_09E)).at(-1).rows.map((r) => r.resultat), ['OK', 'OK', 'OK']);
+});

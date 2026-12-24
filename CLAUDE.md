@@ -83,7 +83,7 @@ En pause :
   - `07_quiz_du_jour.sql` (l'utilisateur confirme que le quiz marche). Ne plus le relancer après le 08 : il rouvrirait l'ancien quiz.
   - `08_moteur_defis.sql` (confirmé par l'utilisateur). Ne plus le relancer après le 09 : il remettrait l'ancien tirage du quiz.
   - `09_quiz_dix_questions.sql` (confirmé par l'utilisateur, 8 OK)
-- Écrits et testés, PAS ENCORE appliqués, à lancer dans cet ordre : `09b_confidentialite.sql`, `09d_badges.sql` (relu, ne plus le changer), `09e_limite_badges.sql` (ne plus relancer le 09d après).
+- Écrits et testés, PAS ENCORE appliqués, à lancer dans cet ordre : `09b_confidentialite.sql`, `09d_badges.sql` (relu, ne plus le changer), `09e_limite_badges.sql` (si le 09d est relancé, relancer le 09e juste après).
 - `09c_acteurs.sql` : plan validé, PAS écrit. À lancer après le 09d (il utilise `bulk_status`).
 - `10_frise.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09, quand ses écrans seront prêts dans l'app.
 - Prochain fichier à créer ensuite : `11_...sql`.
@@ -125,6 +125,10 @@ En pause :
 - Classement futur : une fonction serveur qui n'expose que les joueurs ayant accepté. Ne jamais rouvrir `user_stats`.
 - Stats de base gratuites, stats détaillées Premium. Suivi, social et défis de base jamais payants. Aucun bouton payant tant que les abonnements n'existent pas.
 - Côté app : `lib/library.ts` ne lit que mes données (filtre `user_id` + RLS).
+
+### Ordre validé
+
+09b, 09d, 09e, écran Succès (codé : `src/app/badges.tsx`), fiche acteur et 09c, Tendances de la semaine, 10 La Frise, 11 images et Image floue, 12 ligues, 13 saisons, 14 classements.
 
 ### Fiche acteur et tendances (plan validé, pas codé)
 

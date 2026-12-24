@@ -38,6 +38,9 @@ export default function Profile() {
       <Pressable style={[s.button, s.main]} accessibilityRole="button" onPress={() => router.push('/history')}>
         <Text style={s.buttonText}>Mon historique</Text>
       </Pressable>
+      <Pressable style={[s.button, s.main]} accessibilityRole="button" onPress={() => router.push('/badges')}>
+        <Text style={s.buttonText}>Succès</Text>
+      </Pressable>
       <Pressable style={[s.button, s.spaced]} accessibilityRole="button" onPress={() => router.push('/blocked')}>
         <Text style={s.buttonText}>Personnes bloquées</Text>
       </Pressable>
