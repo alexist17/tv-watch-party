@@ -124,7 +124,10 @@ async function assertNoAnswerLeak(user) {
   return r;
 }
 
+// Tous les fichiers SQL, avec un quiz ramené à 5 questions : ces tests vérifient
+// que le moteur marche toujours ainsi. Les 10 questions sont dans dix.test.mjs.
 const model = await createDatabase();
+await model.exec("update public.arena_formats set daily_rounds = 5 where id = 'quiz'");
 beforeEach(async () => {
   db = await model.clone();
 });
@@ -358,6 +361,8 @@ describe('Calendrier', () => {
   });
 
   test('plus assez de contenu : repli sur l’autre jeu, même deux jours de suite', async () => {
+    await db.close();
+    db = await createDatabase(files.filter((name) => name < '09')); // règle du 08, remplacée par le 09
     await addQuestions(5); // un seul quiz possible en 30 jours
     await addTestGame();
     const formats = await simulate(5);
@@ -380,6 +385,8 @@ describe('Calendrier', () => {
   });
 
   test('pas de question répétée avant 30 jours, ni brouillon, ni retirée, ni thème privé', async () => {
+    await db.close();
+    db = await createDatabase(files.filter((name) => name < '09')); // règle du 08, remplacée par le 09
     await addQuestions(5);
     await todayId();
     await db.exec('update public.arena_challenges set day = day - 29');

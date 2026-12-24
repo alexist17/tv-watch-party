@@ -21,7 +21,7 @@ En place :
 - Fiches films et séries, saisons, épisodes, notes, progression en pourcentage
 - Discussions par film et par épisode : commentaires, réponses, réactions, tri, signalement, blocage
 - Jouer : quiz du jour, affiché « Défi du jour » (testé sur téléphone par l'utilisateur)
-- Base : fichiers SQL 01 à 07 appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
+- Base : fichiers SQL 01 à 08 appliqués, tous les contrôles affichent OK. RLS sur toutes les tables
 - Fonction serveur `catalog` déployée, avec « Verify JWT » activé
 - Code sur GitHub (dépôt privé)
 
@@ -42,7 +42,7 @@ Obligatoire avant le lancement public :
 - Mot de passe oublié
 - Suppression de compte
 - Politique de confidentialité
-- Environ 150 questions de quiz validées (30 jours sans répétition)
+- Environ 300 questions de quiz validées (30 jours sans répétition, à 10 par jour)
 
 Obligatoire avant le lancement américain :
 
@@ -80,8 +80,10 @@ En pause :
   - `05_commentaires.sql` (ne plus le relancer : il remettrait ses anciennes règles, remplacées par le 06)
   - `06_reponses.sql`
   - `07_quiz_du_jour.sql` (l'utilisateur confirme que le quiz marche). Ne plus le relancer après le 08 : il rouvrirait l'ancien quiz.
-- `08_moteur_defis.sql` : écrit, PAS ENCORE appliqué. Modifiable jusqu'à ce que l'utilisateur confirme l'avoir lancé.
-- Prochain fichier à créer ensuite : `09_...sql`.
+  - `08_moteur_defis.sql` (confirmé par l'utilisateur). Ne plus le relancer après le 09 : il remettrait l'ancien tirage du quiz.
+- `09_quiz_dix_questions.sql` : écrit, PAS ENCORE appliqué. À lancer seulement avec au moins 10 questions validées.
+- `10_frise.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09, quand ses écrans seront prêts dans l'app.
+- Prochain fichier à créer ensuite : `11_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
 
 ### Catalogue TMDB
@@ -105,7 +107,7 @@ En pause :
 
 ### Quiz du jour (choix validés)
 
-- 5 questions par jour, les mêmes pour tous, 20 secondes chacune (+ 2 s de marge réseau), un seul essai. 5 XP par bonne réponse, + 5 si tout est juste : 30 XP au maximum.
+- 10 questions par jour après le 09 (5 avant), les mêmes pour tous, 20 secondes chacune (+ 2 s de marge réseau), un seul essai. 25 XP répartis sur les questions, + 5 si tout est juste : 30 XP au maximum.
 - Les bonnes réponses ne partent jamais vers l'app avant la réponse du joueur. L'ordre des choix est mélangé par le serveur pour chaque joueur, sans jamais envoyer la place de la bonne réponse.
 - Le chronomètre démarre à la première livraison de la question et ne repart jamais.
 - Les fonctions du quiz renvoient un `status` au lieu de provoquer une erreur : une erreur annulerait la trace de l'appel refusé (limite : 30 appels par minute).
@@ -118,14 +120,14 @@ En pause :
 
 - Cahier des charges complet : `docs/ARENA_SPEC.md`. Le lire avant tout travail sur les ligues, les défis ou les mini-jeux.
 - Catalogue de thèmes : `catalogue-themes.csv`. Ne charger aucun thème sans demande de l'utilisateur.
-- Phase 1 validée, une étape à la fois, avec essai sur téléphone entre chaque : 1. moteur de défis (08), 2a. La Frise et « Lequel d'abord ? », sans image (09), 2b. images puis « Image floue » (10), 3. ligues (11), 4. saisons (12), 5. classements (13).
-- État : étape 1 écrite (`08_moteur_defis.sql`), à relire et lancer par l'utilisateur.
+- Phase 1 validée, une étape à la fois, avec essai sur téléphone entre chaque : 1. moteur de défis (08), puis quiz à 10 questions (09), 2a. La Frise et « Lequel d'abord ? », sans image (10), 2b. images puis « Image floue » (11), 3. ligues (12), 4. saisons (13), 5. classements (14).
+- État : étape 1 terminée. Le 09 est à relire et lancer par l'utilisateur. Étape 2a : base (10) et 38 films en brouillon écrits, écrans de l'app et entraînement à faire.
 
 Décisions prises avec l'utilisateur, en plus du cahier des charges :
 
 - Bêta privée avec 3 thèmes : Marvel, DC, Disney. Marques vérifiées par un juriste avant l'ouverture au public. Aucune marque dans le nom de l'app ni dans les textes des boutiques d'applications.
 - Un même format peut revenir deux jours de suite seulement si aucun autre n'est prêt (défi commun et ligues).
-- Défi commun : quiz à 5 questions jusqu'à 60 questions validées, puis en reparler.
+- Défi commun : quiz à 10 questions (remplace la décision des 5). Réglages dans `arena_formats` : `daily_rounds` et `repeat_days` (7 jours pour la bêta). S'il manque des questions fraîches, on complète avec les validées les plus anciennes ; sous 10 validées, pas de quiz.
 - Ligues : 1 ou 2 tentatives classées ; la 3e (vidéo) plus tard, et gratuite si aucune vidéo n'est disponible ; 5 ligues au maximum par joueur ; les 2 plus mauvais jours d'une saison ne comptent pas ; ligues publiques en phase 2.
 - Récompenses de saison : 3 membres ayant joué au moins 7 jours, avec un compte de plus de 7 jours.
 - Difficulté = temps par question (25, 20 ou 15 s), pas des questions différentes.

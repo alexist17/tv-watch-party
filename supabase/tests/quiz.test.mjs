@@ -452,8 +452,9 @@ describe('Brouillons', () => {
   const drafts = readdirSync(CONTENT).filter((name) => name.endsWith('.sql')).sort();
 
   test('les 35 questions arrivent en brouillon, complètes, avec leur source', async () => {
-    for (const name of drafts) await db.exec(readFileSync(new URL(name, CONTENT), 'utf8'));
-    for (const name of drafts) await db.exec(readFileSync(new URL(name, CONTENT), 'utf8')); // relancé : aucun doublon
+    const quizDrafts = drafts.filter((name) => name.startsWith('quiz_'));
+    for (const name of quizDrafts) await db.exec(readFileSync(new URL(name, CONTENT), 'utf8'));
+    for (const name of quizDrafts) await db.exec(readFileSync(new URL(name, CONTENT), 'utf8')); // relancé : aucun doublon
     const questions = await rows('select * from public.quiz_questions');
     assert.equal(questions.length, 35);
     for (const q of questions) {
