@@ -82,6 +82,8 @@ En pause :
   - `07_quiz_du_jour.sql` (l'utilisateur confirme que le quiz marche). Ne plus le relancer après le 08 : il rouvrirait l'ancien quiz.
   - `08_moteur_defis.sql` (confirmé par l'utilisateur). Ne plus le relancer après le 09 : il remettrait l'ancien tirage du quiz.
 - `09_quiz_dix_questions.sql` : écrit, PAS ENCORE appliqué. À lancer seulement avec au moins 10 questions validées.
+- `09b` (confidentialité : liste et stats privées par défaut) et `09c` (fiche acteur, actions groupées) : prévus, PAS écrits, plan à valider par l'utilisateur.
+- `09d_badges.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09 ; ne dépend ni du 09b ni du 09c.
 - `10_frise.sql` : écrit et testé, PAS ENCORE appliqué. À lancer après le 09, quand ses écrans seront prêts dans l'app.
 - Prochain fichier à créer ensuite : `11_...sql`.
 - Toute nouvelle fonction SQL : `search_path` fixe, droits retirés à `public` et `anon`, puis accordés seulement si besoin à `authenticated`.
@@ -115,6 +117,14 @@ En pause :
 - Chaque brouillon a un lien vers une source réellement consultée. Un fait non vérifié ne s'écrit pas. Ni citation, ni affiche, ni spoil.
 - Les questions sont dans `supabase/content`, pas dans les migrations. Statuts : brouillon, validée, retirée.
 - D'autres formats de jeu et d'autres langues viendront : colonnes `game_type`, `format`, `locale` et `theme_id` déjà prévues. La table `themes` est vide pour l'instant.
+
+### Badges (choix validés, fichier 09d)
+
+- Donnés uniquement par la base (déclencheurs), jamais par l'app. Un badge gagné reste acquis. Aucun XP, aucune notification de culpabilité.
+- Les actions groupées (« Tout ajouter à ma wishlist », « Marquer comme vus ») ne comptent ni pour les badges ni pour l'XP : la fonction du 09c doit remplir `watch_entries.bulk_status` avec le statut donné.
+- Montrer ses badges aux autres : `profiles.show_badges`, coupé par défaut.
+- Badges cosmétiques Plus / Premium : aucun effet sur le jeu, les classements ou l'XP.
+- `acteur_favori` et `premier_defi` sont inactifs : à activer, avec leur calcul dans `badge_progress`, quand la fonction existera.
 
 ### Ligues (module « arena »)
 
